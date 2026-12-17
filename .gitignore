@@ -6,7 +6,8 @@ coverage/
 
 # Local configuration
 .env
-.env.local
+.env.*
+!.env.example
 .claude/settings.local.json
 .superpowers/
 
