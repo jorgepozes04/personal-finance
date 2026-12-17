@@ -1,0 +1,14 @@
+name: Funcionalidade
+description: Propor algo novo ou uma melhoria
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: O que se quer fazer e por quê
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Como saber que está pronto
+    validations:
+      required: true
