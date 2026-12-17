@@ -50,6 +50,8 @@ async function openList(transactions: Transaction[] = [rent, pay], path = '/lanc
   return user
 }
 
+const OUTDATED = 'Não foi possível atualizar. Os dados podem estar desatualizados.'
+
 const row = (description: string) =>
   screen.getByText(description).closest('li') as HTMLElement
 const location = () => screen.getByTestId('location').textContent
@@ -203,6 +205,34 @@ describe('transaction list', () => {
     expect(screen.getByText('Aluguel')).toBeInTheDocument()
     expect(screen.queryByText('Não foi possível carregar os lançamentos.')).not.toBeInTheDocument()
   })
+
+  it('warns that the list may be outdated until a refresh succeeds', async () => {
+    await openList()
+    await screen.findByText('Aluguel')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    routes[DECEMBER] = status(502)
+    await queryClient.refetchQueries({ queryKey: ['transactions'] })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(OUTDATED)
+    serves(DECEMBER, [rent, pay])
+    await queryClient.refetchQueries({ queryKey: ['transactions'] })
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('keeps the warning and the focus on the button when trying again fails', async () => {
+    const user = await openList()
+    await screen.findByText('Aluguel')
+    routes[DECEMBER] = status(502)
+    await queryClient.refetchQueries({ queryKey: ['transactions'] })
+
+    await user.click(await screen.findByRole('button', { name: 'Tentar novamente' }))
+
+    await waitFor(() => expect(countOf(DECEMBER)).toBe(3))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByRole('alert')).toHaveTextContent(OUTDATED)
+    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toHaveFocus()
+  })
 })
 
 describe('settling', () => {
@@ -296,6 +326,26 @@ describe('settling', () => {
     expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent('A data não pode estar no futuro.')
     expect(within(row('Aluguel')).getByText('Pendente')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Marcar como pago Aluguel' })).toBeEnabled()
+  })
+
+  it('warns when the list cannot be refreshed after settling, and trying again shows it as paid', async () => {
+    const user = await openList()
+    routes[SETTLE] = async () => {
+      await blurWhileDisabled()
+      routes[DECEMBER] = status(502)
+      return Response.json({ ...rent, status: 'SETTLED', settledOn: '2026-12-17' })
+    }
+
+    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(OUTDATED)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Marcar como pago Aluguel' })).toHaveFocus())
+    serves(DECEMBER, [{ ...rent, status: 'SETTLED', settledOn: '2026-12-17' }, pay])
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(await within(row('Aluguel')).findByText('Pago em 17/12/2026')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'dezembro de 2026' })).toHaveFocus()
   })
 
   it('shows the API message and refreshes the list when the transaction no longer exists', async () => {

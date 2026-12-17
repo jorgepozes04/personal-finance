@@ -108,6 +108,40 @@ describe('category list', () => {
     expect(within(form).getByLabelText('Nome')).toHaveValue('Merc')
     expect(screen.queryByText('Não foi possível carregar as categorias.')).not.toBeInTheDocument()
   })
+
+  it('warns that the list may be outdated, and trying again refreshes it without losing anything', async () => {
+    const user = await openPage()
+    const form = screen.getByRole('form', { name: 'Nova categoria' })
+    await user.type(within(form).getByLabelText('Nome'), 'Merc')
+    routes[LIST] = status(502)
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível atualizar. Os dados podem estar desatualizados.',
+    )
+    serves([salary, { ...housing, name: 'Casa' }, food, gifts])
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(await screen.findByText('Casa')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Categorias' })).toHaveFocus()
+    expect(within(form).getByLabelText('Nome')).toHaveValue('Merc')
+  })
+
+  it('leaves the focus where it is when the warning goes away by itself', async () => {
+    const user = await openPage()
+    const form = screen.getByRole('form', { name: 'Nova categoria' })
+    routes[LIST] = status(502)
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+    await screen.findByRole('alert')
+    await user.type(within(form).getByLabelText('Nome'), 'Merc')
+
+    serves([salary])
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(within(form).getByLabelText('Nome')).toHaveFocus()
+  })
 })
 
 describe('creating', () => {

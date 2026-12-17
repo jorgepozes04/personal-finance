@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { updateCategory, type Category } from '../../api/categories'
 import { errorMessage } from '../../api/errorMessage'
+import { RefreshError } from '../../components/RefreshError'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { CreateCategoryForm, EditCategoryForm } from './CategoryForm'
 import { useCategories, useCategoryMutation } from './useCategories'
@@ -117,10 +118,11 @@ function ArchivedRow({ category, focusAfter }: Pick<RowProps, 'category' | 'focu
 }
 
 export function CategoriesPage() {
-  const { data: categories, isPending, refetch } = useCategories()
+  const { data: categories, isPending, isRefetchError, refetch } = useCategories()
   const [editingId, setEditingId] = useState<string>()
   const [pendingFocus, setPendingFocus] = useState<string>()
   const page = useRef<HTMLDivElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
 
   // The target may only exist after the list refreshes, so this runs again when it does.
   useEffect(() => {
@@ -172,8 +174,9 @@ export function CategoriesPage() {
 
   return (
     <div ref={page} className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Categorias</h1>
+      <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold">Categorias</h1>
       <CreateCategoryForm />
+      {isRefetchError && <RefreshError onRetry={() => void refetch()} focusAfter={title} />}
       {activeSection('Entradas', 'INCOME')}
       {activeSection('Saídas', 'EXPENSE')}
       <section aria-label="Arquivadas">

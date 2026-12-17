@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import type { Transaction } from '../../api/transactions'
+import { RefreshError } from '../../components/RefreshError'
 import { currentMonth, formatDate, isMonth } from '../../lib/dates'
 import { formatAmount } from '../../lib/money'
 import { MonthPicker } from './MonthPicker'
@@ -40,7 +41,7 @@ export function TransactionsPage() {
   const [params] = useSearchParams()
   const requested = params.get('mes')
   const month = isMonth(requested) ? requested : currentMonth()
-  const { data: transactions, isPending, refetch } = useTransactions(month)
+  const { data: transactions, isPending, isRefetchError, refetch } = useTransactions(month)
   const [missing, setMissing] = useState<{ month: string; message: string }>()
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -84,6 +85,7 @@ export function TransactionsPage() {
       </div>
       <MonthPicker month={month} titleRef={title} />
       {missing?.month === month && <p role="alert" className="text-red-700">{missing.message}</p>}
+      {isRefetchError && <RefreshError onRetry={() => void refetch()} focusAfter={title} />}
       {content}
     </div>
   )
