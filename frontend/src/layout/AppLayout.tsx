@@ -1,16 +1,24 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useOutletContext } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { logout } from '../api/auth'
+import type { RequireAuthContext } from '../features/auth/RequireAuth'
 import { useSession } from '../features/auth/useSession'
-import { endSession } from '../queryClient'
+import { endSession, isUnauthorized } from '../queryClient'
 
 export function AppLayout() {
   const queryClient = useQueryClient()
   const { data: user } = useSession()
+  const { setLoggingOut } = useOutletContext<RequireAuthContext>()
   const leave = useMutation({
     mutationFn: logout,
+    // Set before the request, so RequireAuth already knows when the session ends.
+    onMutate: () => setLoggingOut(true),
     onSuccess: () => endSession(queryClient),
+    onError: (error) => {
+      // On 401 the session has ended anyway, so this is still a logout.
+      if (!isUnauthorized(error)) setLoggingOut(false)
+    },
   })
 
   return (

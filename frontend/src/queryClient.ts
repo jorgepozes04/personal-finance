@@ -5,7 +5,7 @@ const MAX_RETRIES = 3
 
 export const SESSION_KEY = ['session']
 
-function isUnauthorized(error: unknown): boolean {
+export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }
 

@@ -1,15 +1,17 @@
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
+import { QueryClientProvider, useQuery, type QueryClient } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { apiFetch } from './api/client'
+import { RequireAuth } from './features/auth/RequireAuth'
 import { createQueryClient } from './queryClient'
 
 type Handler = () => Response | Promise<Response>
 
 const ana = { id: '1', name: 'Ana', email: 'ana@example.com' }
+const bia = { id: '2', name: 'Bia', email: 'bia@example.com' }
 const ok = (body: unknown) => () => Response.json(body)
 const status = (code: number) => () => new Response(null, { status: code })
 const json = (code: number, body: object) => () => Response.json(body, { status: code })
@@ -367,6 +369,118 @@ describe('end of session', () => {
 
     expect(await loginHeading()).toBeInTheDocument()
     expect(queryClient.getQueryData(['probe'])).toBeUndefined()
+  })
+})
+
+describe('explicit logout', () => {
+  it.each([
+    ['succeeds', 204],
+    ['finds the session already expired', 401],
+  ])('does not pass the page on to the next person when it %s', async (_, code) => {
+    routes['GET /api/auth/me'] = ok(ana)
+    routes['POST /api/auth/logout'] = () => {
+      logsOut()
+      return new Response(null, { status: code })
+    }
+    routes['POST /api/auth/login'] = () => {
+      routes['GET /api/auth/me'] = ok(bia)
+      return new Response(null, { status: 204 })
+    }
+    const user = renderApp('/?mes=2026-12')
+    await screen.findByText('Olá, Ana')
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    await submitLogin(user)
+
+    await screen.findByText('Olá, Bia')
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/)
+  })
+
+  it('still returns to the page when the session expires after a failed logout', async () => {
+    routes['GET /api/auth/me'] = ok(ana)
+    routes['POST /api/auth/logout'] = status(500)
+    routes['POST /api/auth/login'] = logsIn
+    const user = renderApp('/?mes=2026-12')
+    await screen.findByText('Olá, Ana')
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    await screen.findByRole('alert')
+
+    routes['GET /api/auth/me'] = status(401)
+    await act(() => queryClient.invalidateQueries({ queryKey: ['session'] }))
+    await submitLogin(user)
+
+    await screen.findByText('Olá, Ana')
+    expect(screen.getByTestId('location')).toHaveTextContent('/?mes=2026-12')
+  })
+})
+
+describe('switch to another user in another tab', () => {
+  function PrivateNote() {
+    const { data } = useQuery({
+      queryKey: ['probe'],
+      queryFn: () => apiFetch<string>('/api/probe'),
+      staleTime: Infinity,
+    })
+    return <p>{data ?? 'Sem dados'}</p>
+  }
+
+  function renderPrivateNote() {
+    routes['GET /api/auth/me'] = ok(ana)
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <Routes>
+            <Route element={<RequireAuth />}>
+              <Route path="/" element={<PrivateNote />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  async function switchToBia() {
+    routes['GET /api/auth/me'] = ok(bia)
+    await act(() => queryClient.invalidateQueries({ queryKey: ['session'] }))
+  }
+
+  it('forgets cached data', async () => {
+    await renderLoggedIn()
+    queryClient.setQueryData(['probe'], 'private')
+
+    await switchToBia()
+
+    expect(await screen.findByText('Olá, Bia')).toBeInTheDocument()
+    expect(queryClient.getQueryData(['probe'])).toBeUndefined()
+  })
+
+  it('stops showing data on a mounted screen', async () => {
+    routes['GET /api/probe'] = ok('Nota da Ana')
+    renderPrivateNote()
+    await screen.findByText('Nota da Ana')
+
+    routes['GET /api/probe'] = never
+    await switchToBia()
+
+    expect(await screen.findByText('Sem dados')).toBeInTheDocument()
+    expect(screen.queryByText('Nota da Ana')).not.toBeInTheDocument()
+  })
+
+  it('ignores a response to a request made for the previous user', async () => {
+    const oldProbe = deferred()
+    routes['GET /api/probe'] = () => oldProbe.promise
+    renderPrivateNote()
+    await waitFor(() => expect(requests).toContain('GET /api/probe'))
+
+    routes['GET /api/probe'] = ok('Nota da Bia')
+    await switchToBia()
+    await act(async () => {
+      oldProbe.resolve(Response.json('Nota da Ana'))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(screen.getByText('Nota da Bia')).toBeInTheDocument()
+    expect(queryClient.getQueryData(['probe'])).toBe('Nota da Bia')
   })
 })
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchMe } from '../../api/auth'
+import { fetchMe, type User } from '../../api/auth'
 import { forgetUserData, SESSION_KEY } from '../../queryClient'
 
 export function useSession() {
@@ -7,8 +7,9 @@ export function useSession() {
     queryKey: SESSION_KEY,
     queryFn: async ({ client }) => {
       const user = await fetchMe()
-      // fetchMe turns 401 into null, so an expired session does not reach the cache's onError.
-      if (!user && client.getQueryData(SESSION_KEY)) forgetUserData(client)
+      // The session can expire, or change hands in another tab, without any request failing here.
+      const previous = client.getQueryData<User | null>(SESSION_KEY)
+      if (previous && previous.id !== user?.id) forgetUserData(client)
       return user
     },
     retry: false,
