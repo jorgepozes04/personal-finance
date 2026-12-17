@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiFetch } from './client'
-import { fetchMe } from './auth'
+import { fetchMe, login } from './auth'
 
 function clearCookies() {
   for (const cookie of document.cookie.split(';')) {
@@ -128,5 +128,27 @@ describe('fetchMe', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })))
 
     await expect(fetchMe()).rejects.toBeInstanceOf(ApiError)
+  })
+})
+
+describe('login', () => {
+  beforeEach(clearCookies)
+  afterEach(clearCookies)
+
+  it('posts the credentials as a form, encoding special characters', async () => {
+    document.cookie = 'XSRF-TOKEN=abc; path=/'
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await login({ email: 'ana@example.com', password: 'a&b=c+d é' })
+
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(path).toBe('/api/auth/login')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBeInstanceOf(URLSearchParams)
+    const body = init.body as URLSearchParams
+    expect(body.get('email')).toBe('ana@example.com')
+    expect(body.get('password')).toBe('a&b=c+d é')
+    expect(body.toString()).toBe('email=ana%40example.com&password=a%26b%3Dc%2Bd+%C3%A9')
   })
 })

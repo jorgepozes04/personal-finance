@@ -482,6 +482,26 @@ describe('switch to another user in another tab', () => {
     expect(screen.getByText('Nota da Bia')).toBeInTheDocument()
     expect(queryClient.getQueryData(['probe'])).toBe('Nota da Bia')
   })
+
+  it('keeps mounted screens alive when an outdated session check answers 401', async () => {
+    routes['GET /api/probe'] = never
+    renderPrivateNote()
+    await waitFor(() => expect(requests).toContain('GET /api/probe'))
+    const oldSession = deferred()
+    routes['GET /api/auth/me'] = () => oldSession.promise
+    void queryClient.invalidateQueries({ queryKey: ['session'] })
+    await waitFor(() => expect(countOf('GET /api/auth/me')).toBe(2))
+
+    routes['GET /api/auth/me'] = ok(ana)
+    await act(() => queryClient.invalidateQueries({ queryKey: ['session'] }))
+    await act(async () => {
+      oldSession.resolve(new Response(null, { status: 401 }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(queryClient.getQueryData(['session'])).toEqual(ana)
+    expect(queryClient.getQueryCache().find({ queryKey: ['probe'] })?.getObserversCount()).toBe(1)
+  })
 })
 
 describe('errors', () => {
