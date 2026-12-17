@@ -37,6 +37,7 @@ export function AppLayout() {
           <nav aria-label="Principal">
             <ul className="flex gap-4">
               <li><NavItem to="/" end>Início</NavItem></li>
+              <li><NavItem to="/lancamentos">Lançamentos</NavItem></li>
               <li><NavItem to="/categorias">Categorias</NavItem></li>
             </ul>
           </nav>

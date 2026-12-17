@@ -1,0 +1,57 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addMonths, currentMonth, formatDate, formatMonth, isMonth, today } from './dates'
+
+describe('the local day', () => {
+  beforeEach(() => {
+    vi.stubEnv('TZ', 'America/Sao_Paulo')
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('is still the previous day after 21:00 in Brazil', () => {
+    vi.setSystemTime(new Date('2026-12-18T01:00:00Z'))
+
+    expect(today()).toBe('2026-12-17')
+  })
+
+  it('changes at local midnight', () => {
+    vi.setSystemTime(new Date('2026-12-18T03:00:00Z'))
+
+    expect(today()).toBe('2026-12-18')
+  })
+
+  it('gives the local month, also on the last evening of the month', () => {
+    vi.setSystemTime(new Date('2027-01-01T01:00:00Z'))
+
+    expect(currentMonth()).toBe('2026-12')
+  })
+})
+
+describe('months', () => {
+  it('adds and subtracts across years', () => {
+    expect(addMonths('2026-12', 1)).toBe('2027-01')
+    expect(addMonths('2026-01', -1)).toBe('2025-12')
+    expect(addMonths('2026-12', 0)).toBe('2026-12')
+  })
+
+  it('recognizes only real months', () => {
+    expect(isMonth('2026-12')).toBe(true)
+    expect(isMonth('2026-13')).toBe(false)
+    expect(isMonth('2026-00')).toBe(false)
+    expect(isMonth('2026-1')).toBe(false)
+    expect(isMonth('2026-12-05')).toBe(false)
+    expect(isMonth('')).toBe(false)
+    expect(isMonth(null)).toBe(false)
+  })
+})
+
+describe('formatting', () => {
+  it('writes dates and months in Portuguese', () => {
+    expect(formatDate('2026-12-05')).toBe('05/12/2026')
+    expect(formatMonth('2026-12')).toBe('dezembro de 2026')
+  })
+})
