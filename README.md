@@ -4,12 +4,12 @@
 
 Aplicação web de controle financeiro pessoal: entradas, saídas, despesas fixas, cartão de crédito com parcelas e dashboards.
 
-**Situação:** em desenvolvimento. A fundação está pronta: API, banco, página inicial e CI. As funcionalidades financeiras vêm nas próximas etapas.
+**Situação:** em desenvolvimento. A fundação e o acesso estão prontos: API, banco, CI, cadastro, login e logout. As funcionalidades financeiras vêm nas próximas etapas.
 
 ## Tecnologias
 
-- **Backend:** Java 21, Spring Boot 4, PostgreSQL, Flyway
-- **Frontend:** React, TypeScript, Vite, TanStack Query, Tailwind CSS
+- **Backend:** Java 21, Spring Boot 4, Spring Security, PostgreSQL, Flyway
+- **Frontend:** React, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS
 - **Testes:** JUnit, Testcontainers, Vitest, Testing Library
 - **Infraestrutura:** Docker Compose, GitHub Actions
 
@@ -38,7 +38,7 @@ npm ci
 npm run dev
 ```
 
-Abra http://localhost:5173. A página deve mostrar "Servidor online".
+Abra http://localhost:5173. Você verá a tela de login, com o aviso "Servidor online" e o link "Criar conta". Cadastre-se para entrar; a página inicial mostra uma saudação com o seu nome. As sessões ficam em memória, então reiniciar a API encerra o login.
 
 No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o `npm`, use `npm.cmd`.
 
@@ -71,7 +71,7 @@ docs/       design do projeto, planos e decisões de arquitetura
 ## Roteiro
 
 - [x] Etapa 0: fundação
-- [ ] Etapa 1: cadastro e login
+- [x] Etapa 1: cadastro e login
 - [ ] Etapa 2: categorias e lançamentos
 - [ ] Etapa 3: lançamentos fixos
 - [ ] Etapa 4: cartão de crédito e faturas
