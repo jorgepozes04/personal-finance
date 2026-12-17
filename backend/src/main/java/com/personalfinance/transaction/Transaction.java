@@ -1,0 +1,123 @@
+package com.personalfinance.transaction;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
+
+import com.personalfinance.category.Category;
+import com.personalfinance.category.CategoryType;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "transactions")
+public class Transaction {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private UUID userId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
+    private Category category;
+
+    /** Copied from the category: the composite foreign key makes the database check that they agree. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private CategoryType type;
+
+    @Column(nullable = false)
+    private String description;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal amount;
+
+    @Column(name = "due_on", nullable = false)
+    private LocalDate dueOn;
+
+    @Column(name = "settled_on")
+    private LocalDate settledOn;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TransactionStatus status;
+
+    @Generated(event = EventType.INSERT)
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private Instant createdAt;
+
+    protected Transaction() {
+    }
+
+    /** The values must already be validated: the amount has at most two decimals. */
+    public Transaction(UUID userId, Category category, String description, BigDecimal amount, LocalDate dueOn,
+            LocalDate settledOn) {
+        this.userId = userId;
+        update(category, description, amount, dueOn);
+        this.settledOn = settledOn;
+        this.status = settledOn == null ? TransactionStatus.PENDING : TransactionStatus.SETTLED;
+    }
+
+    public void update(Category category, String description, BigDecimal amount, LocalDate dueOn) {
+        this.category = category;
+        this.type = category.getType();
+        this.description = description;
+        this.amount = amount.setScale(2);
+        this.dueOn = dueOn;
+    }
+
+    public void settle(LocalDate date) {
+        this.settledOn = date;
+        this.status = TransactionStatus.SETTLED;
+    }
+
+    public void unsettle() {
+        this.settledOn = null;
+        this.status = TransactionStatus.PENDING;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public LocalDate getDueOn() {
+        return dueOn;
+    }
+
+    public LocalDate getSettledOn() {
+        return settledOn;
+    }
+
+    public TransactionStatus getStatus() {
+        return status;
+    }
+}

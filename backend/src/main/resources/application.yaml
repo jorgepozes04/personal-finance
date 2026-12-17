@@ -25,3 +25,6 @@ server:
       cookie:
         http-only: true
         same-site: lax
+
+app:
+  time-zone: America/Sao_Paulo
