@@ -58,6 +58,7 @@ public class ApiClient {
     /** Plants a cookie as if the browser already had it, e.g. to replay an old session id. */
     public void setCookie(String name, String value) {
         var cookie = new HttpCookie(name, value);
+        cookie.setVersion(0); // version 1 would be sent in the old RFC 2965 format, which the server ignores
         cookie.setPath("/");
         cookies.getCookieStore().add(URI.create(baseUrl), cookie);
     }

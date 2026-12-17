@@ -93,12 +93,13 @@ class SessionIT {
         register(client, "Ana", email);
         login(client, email, PASSWORD);
         var oldSession = client.cookie("JSESSIONID").orElseThrow().getValue();
+        var replay = new ApiClient(port);
+        replay.setCookie("JSESSIONID", oldSession);
+        assertThat(replay.get("/api/auth/me").statusCode()).isEqualTo(200);
 
         var logout = client.postForm("/api/auth/logout", Map.of());
 
         assertThat(logout.statusCode()).isEqualTo(204);
-        var replay = new ApiClient(port);
-        replay.setCookie("JSESSIONID", oldSession);
         assertThat(replay.get("/api/auth/me").statusCode()).isEqualTo(401);
         assertThat(client.get("/api/auth/me").statusCode()).isEqualTo(401);
     }
