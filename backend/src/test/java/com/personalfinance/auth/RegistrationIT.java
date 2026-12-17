@@ -19,7 +19,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "logging.level.org.hibernate.orm.jdbc.error=OFF") // expected duplicate-key failures
 class RegistrationIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();

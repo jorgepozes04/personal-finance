@@ -19,7 +19,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "logging.level.org.hibernate.orm.jdbc.error=OFF") // expected duplicate-key failures
 class CategoryIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -94,6 +95,15 @@ class CategoryIT {
                 .isEqualTo("Já existe uma categoria com este nome. Ela pode estar arquivada.");
         assertThat(client.postJson("/api/categories", category("Mercado", "INCOME", "#112233")).statusCode())
                 .isEqualTo(201);
+    }
+
+    @Test
+    void uniquenessIgnoresCaseOfAccentedLetters() throws Exception {
+        var client = ApiClient.loggedIn(port);
+
+        var response = client.postJson("/api/categories", category("SAÚDE", "EXPENSE", "#112233"));
+
+        assertThat(response.statusCode()).isEqualTo(409);
     }
 
     @Test

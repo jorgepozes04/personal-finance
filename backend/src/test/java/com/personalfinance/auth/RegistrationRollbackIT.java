@@ -21,7 +21,8 @@ import com.personalfinance.TestcontainersConfiguration;
 import com.personalfinance.category.InitialCategories;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties =
+        "logging.level.org.apache.catalina.core.ContainerBase=OFF") // Tomcat logs the injected failure
 class RegistrationRollbackIT {
 
     @LocalServerPort
