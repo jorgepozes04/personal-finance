@@ -4,6 +4,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.personalfinance.database.Constraints;
 import com.personalfinance.user.User;
 import com.personalfinance.user.UserRepository;
 
@@ -24,7 +25,10 @@ public class RegistrationService {
         try {
             return users.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
-            throw new EmailAlreadyUsedException(e);
+            if (Constraints.isViolated(e, "users_email_lower_key")) {
+                throw new EmailAlreadyUsedException(e);
+            }
+            throw e;
         }
     }
 }

@@ -100,6 +100,28 @@ class RegistrationIT {
     }
 
     @Test
+    void rejectsControlCharactersInName() throws Exception {
+        var client = new ApiClient(port);
+
+        var response = client.postJson("/api/auth/register", body("A\u0000na", uniqueEmail(), "senha-segura"));
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(response.body()).get("errors").get("name").asString())
+                .isEqualTo("Remova os caracteres inválidos.");
+    }
+
+    @Test
+    void rejectsMalformedJson() throws Exception {
+        var client = new ApiClient(port);
+
+        var response = client.postJson("/api/auth/register", "{\"name\":");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(response.body()).get("detail").asString())
+                .isEqualTo("Não foi possível ler os dados enviados.");
+    }
+
+    @Test
     void requiresCsrfToken() {
         var response = new ApiClient(port).postWithoutCsrf("/api/auth/register");
 
