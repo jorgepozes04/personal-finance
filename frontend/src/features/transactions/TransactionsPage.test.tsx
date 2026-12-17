@@ -8,8 +8,10 @@ import {
   deferred,
   json,
   networkFailure,
+  queryClient,
   renderLoggedIn,
   routes,
+  status,
 } from '../../test/renderApp'
 
 const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
@@ -116,6 +118,33 @@ describe('transaction list', () => {
     expect(screen.getByRole('heading', { name: 'dezembro de 2026' })).toBeInTheDocument()
   })
 
+  it('opens on the current month when mes is outside the range of the API', async () => {
+    await openList([], '/lancamentos?mes=0000-01')
+
+    expect(screen.getByRole('heading', { name: 'dezembro de 2026' })).toBeInTheDocument()
+  })
+
+  it('does not link to months outside the range of the API', async () => {
+    serves('GET /api/transactions?month=2000-01', [])
+    serves('GET /api/transactions?month=2000-02', [])
+    const user = await renderLoggedIn('/lancamentos?mes=2000-01')
+
+    expect(await screen.findByRole('heading', { name: 'janeiro de 2000' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Mês anterior' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Próximo mês' }))
+
+    expect(await screen.findByRole('link', { name: 'Mês anterior' })).toBeInTheDocument()
+  })
+
+  it('has no next month after the last one of the API', async () => {
+    serves('GET /api/transactions?month=2100-12', [])
+    await renderLoggedIn('/lancamentos?mes=2100-12')
+
+    expect(await screen.findByRole('heading', { name: 'dezembro de 2100' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Próximo mês' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mês anterior' })).toBeInTheDocument()
+  })
+
   it('moves between months', async () => {
     serves(NOVEMBER, [rent])
     serves('GET /api/transactions?month=2027-01', [])
@@ -160,6 +189,19 @@ describe('transaction list', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
     expect(await screen.findByText('Aluguel')).toBeInTheDocument()
+  })
+
+  it('keeps the list when a background refresh fails', async () => {
+    await openList()
+    await screen.findByText('Aluguel')
+    routes[DECEMBER] = status(502)
+
+    await queryClient.refetchQueries({ queryKey: ['transactions'] })
+    await waitFor(() => expect(queryClient.getQueryState(['transactions', '2026-12'])?.status).toBe('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(screen.getByText('Aluguel')).toBeInTheDocument()
+    expect(screen.queryByText('Não foi possível carregar os lançamentos.')).not.toBeInTheDocument()
   })
 })
 
@@ -243,7 +285,11 @@ describe('settling', () => {
 
   it('shows the failure and leaves the row unchanged', async () => {
     const user = await openList()
-    routes[SETTLE] = json(400, { detail: 'A data não pode estar no futuro.' })
+    routes[SETTLE] = json(400, {
+      status: 400,
+      title: 'Bad Request',
+      errors: { settledOn: 'A data não pode estar no futuro.' },
+    })
 
     await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
 

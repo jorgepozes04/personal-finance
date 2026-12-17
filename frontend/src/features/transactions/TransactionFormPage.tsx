@@ -14,16 +14,17 @@ import {
 import { FormField } from '../../components/FormField'
 import { SelectField } from '../../components/SelectField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
+import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { currentMonth, today } from '../../lib/dates'
 import { parseAmount, toAmountInput } from '../../lib/money'
 import { useCategories } from '../categories/useCategories'
 import { monthPath } from './paths'
-import { useRestoreFocus } from './useRestoreFocus'
 import { isNotFound, useTransaction, useTransactionMutation } from './useTransactions'
 
 type Kind = Category['type']
 
 const INVALID_AMOUNT = 'Informe um valor válido, como 1.234,56.'
+const INVALID_DATE = 'Informe uma data válida.'
 
 function BackLink({ to }: { to: string }) {
   return (
@@ -96,6 +97,7 @@ function DeleteSection({ transaction }: { transaction: Transaction }) {
   }, [confirming])
 
   function handleCancel() {
+    remove.reset()
     setConfirming(false)
     open.current?.focus()
   }
@@ -124,7 +126,7 @@ function DeleteSection({ transaction }: { transaction: Transaction }) {
             >
               Confirmar exclusão
             </Button>
-            <Button ref={cancel} type="button" variant="outline" onClick={handleCancel}>
+            <Button ref={cancel} type="button" variant="outline" disabled={remove.isPending} onClick={handleCancel}>
               Cancelar
             </Button>
           </div>
@@ -143,6 +145,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
   const [categoryId, setCategoryId] = useState(transaction?.category.id ?? '')
   const [paid, setPaid] = useState(false)
   const [amountError, setAmountError] = useState<string>()
+  const [settledOnError, setSettledOnError] = useState<string>()
   const save = useTransactionMutation((input: CreateTransactionInput) =>
     transaction
       ? updateTransaction(transaction.id, {
@@ -164,20 +167,24 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
 
   function handleKind(next: Kind) {
     setKind(next)
-    const chosen = categories.data?.find((category) => category.id === categoryId)
-    if (chosen && chosen.type !== next) setCategoryId('')
+    // A category has a single type, so the chosen one never fits the new type.
+    setCategoryId('')
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const amount = parseAmount(String(data.get('amount')))
-    if (amount === null) {
-      setAmountError(INVALID_AMOUNT)
-      event.currentTarget.querySelector<HTMLElement>('[name="amount"]')?.focus()
+    const settledOn = String(data.get('settledOn') ?? '')
+    // The browser gives an empty value for a half-typed date as well.
+    const settledOnMissing = paid && settledOn === ''
+    setAmountError(amount === null ? INVALID_AMOUNT : undefined)
+    setSettledOnError(settledOnMissing ? INVALID_DATE : undefined)
+    if (amount === null || settledOnMissing) {
+      const first = amount === null ? 'amount' : 'settledOn'
+      event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
       return
     }
-    setAmountError(undefined)
     const dueOn = String(data.get('dueOn'))
     const input: CreateTransactionInput = {
       description: String(data.get('description')),
@@ -186,7 +193,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
       categoryId,
     }
     // A pending transaction has no settlement date at all; null would not mean the same.
-    if (paid) input.settledOn = String(data.get('settledOn'))
+    if (paid) input.settledOn = settledOn
     save.mutate(input, { onSuccess: () => navigate(monthPath(dueOn.slice(0, 7))) })
   }
 
@@ -246,7 +253,10 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
                 id={checkboxId}
                 type="checkbox"
                 checked={paid}
-                onChange={(e) => setPaid(e.target.checked)}
+                onChange={(e) => {
+                  setPaid(e.target.checked)
+                  setSettledOnError(undefined)
+                }}
                 className="size-4"
               />
               <label htmlFor={checkboxId}>{income ? 'Já foi recebido' : 'Já foi pago'}</label>
@@ -257,7 +267,8 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
                 name="settledOn"
                 type="date"
                 defaultValue={today()}
-                error={fieldErrors.settledOn}
+                error={settledOnError ?? fieldErrors.settledOn}
+                onChange={() => setSettledOnError(undefined)}
               />
             )}
           </>

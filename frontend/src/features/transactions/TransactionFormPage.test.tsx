@@ -8,8 +8,10 @@ import {
   deferred,
   json,
   networkFailure,
+  queryClient,
   renderLoggedIn,
   routes,
+  status,
   type UserEvents,
 } from '../../test/renderApp'
 
@@ -140,6 +142,37 @@ describe('creating a transaction', () => {
     })
   })
 
+  it('refuses an empty payment date without sending anything', async () => {
+    const user = await openNew()
+    await fill(user, 'Aluguel', '1500')
+    await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
+    await user.click(screen.getByRole('checkbox', { name: 'Já foi pago' }))
+    await user.clear(screen.getByLabelText('Data do pagamento'))
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByText('Informe uma data válida.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Data do pagamento')).toHaveAccessibleDescription('Informe uma data válida.')
+    expect(screen.getByLabelText('Data do pagamento')).toHaveFocus()
+    expect(countOf(CREATE)).toBe(0)
+    await user.type(screen.getByLabelText('Data do pagamento'), '2026-12-16')
+    expect(screen.queryByText('Informe uma data válida.')).not.toBeInTheDocument()
+  })
+
+  it('focuses the amount first when the payment date is invalid too', async () => {
+    const user = await openNew()
+    await fill(user, 'Aluguel', 'abc')
+    await user.click(screen.getByRole('checkbox', { name: 'Já foi pago' }))
+    await user.clear(screen.getByLabelText('Data do pagamento'))
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByText('Informe uma data válida.')).toBeInTheDocument()
+    expect(screen.getByText('Informe um valor válido, como 1.234,56.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Valor')).toHaveFocus()
+    expect(countOf(CREATE)).toBe(0)
+  })
+
   it('calls an income received', async () => {
     const user = await openNew()
 
@@ -256,6 +289,55 @@ describe('editing a transaction', () => {
     expect(screen.getByLabelText('Categoria')).toHaveValue('c4')
   })
 
+  it('opens with the current values after the transaction changed elsewhere', async () => {
+    routes['GET /api/transactions?month=2026-12'] = () => Response.json([rent])
+    routes[SAVE] = () => Response.json(rent)
+    const user = await openEdit()
+    await user.click(screen.getByRole('link', { name: 'Voltar aos lançamentos' }))
+    const link = await screen.findByRole('link', { name: 'Aluguel' })
+    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00' })
+
+    await user.click(link)
+    await user.type(await screen.findByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toEqual({
+      description: 'Aluguel novo',
+      amount: '1750.00',
+      dueOn: '2026-12-05',
+      categoryId: 'c2',
+    })
+  })
+
+  it('keeps what was typed when a background refresh fails', async () => {
+    const user = await openEdit()
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    routes[ONE] = status(502)
+
+    await queryClient.refetchQueries({ queryKey: ['transaction'] })
+    await waitFor(() => expect(queryClient.getQueryState(['transaction', 't1'])?.status).toBe('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel novo')
+  })
+
+  it('clears the category when the type changes before the categories load', async () => {
+    const list = deferred()
+    routes[CATEGORIES] = () => list.promise
+    routes[ONE] = () => Response.json(rent)
+    routes[SAVE] = json(400, { errors: { categoryId: 'Escolha uma categoria.' } })
+    const user = await renderLoggedIn('/lancamentos/t1')
+
+    await user.selectOptions(await screen.findByLabelText('Tipo'), 'Entrada')
+    list.resolve(Response.json([salary, housing]))
+    await screen.findByLabelText('Categoria')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toHaveProperty('categoryId', '')
+  })
+
   it('saves and returns to the month of the due date', async () => {
     routes[SAVE] = () => Response.json(rent)
     routes['GET /api/transactions?month=2026-11'] = () => Response.json([])
@@ -326,6 +408,23 @@ describe('editing a transaction', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar exclusão' })).toHaveFocus())
+  })
+
+  it('cannot cancel while deleting, and forgets the failure when cancelled', async () => {
+    const answer = deferred()
+    routes[DELETE] = () => answer.promise
+    const user = await openEdit()
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar exclusão' }))
+
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+    answer.resolve(new Response(null, { status: 500 }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
+
+    expect(screen.getByText('Excluir este lançamento?')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('says when the transaction does not exist, with a way back', async () => {

@@ -1,5 +1,9 @@
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/
 
+// The range the API accepts (SupportedDates).
+const FIRST_MONTH = '2000-01'
+const LAST_MONTH = '2100-12'
+
 const pad = (value: number) => String(value).padStart(2, '0')
 
 // The machine's own day: toISOString() would give the UTC one, which in Brazil is already
@@ -14,7 +18,7 @@ export function currentMonth(): string {
 }
 
 export function isMonth(text: string | null): text is string {
-  return text !== null && MONTH.test(text)
+  return text !== null && MONTH.test(text) && text >= FIRST_MONTH && text <= LAST_MONTH
 }
 
 export function addMonths(month: string, count: number): string {

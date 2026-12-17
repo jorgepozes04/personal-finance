@@ -47,6 +47,14 @@ describe('months', () => {
     expect(isMonth('')).toBe(false)
     expect(isMonth(null)).toBe(false)
   })
+
+  it('accepts only the months the API accepts', () => {
+    expect(isMonth('2000-01')).toBe(true)
+    expect(isMonth('2100-12')).toBe(true)
+    expect(isMonth('1999-12')).toBe(false)
+    expect(isMonth('2101-01')).toBe(false)
+    expect(isMonth('0000-01')).toBe(false)
+  })
 })
 
 describe('formatting', () => {

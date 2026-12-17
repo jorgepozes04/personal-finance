@@ -11,8 +11,15 @@ export function useTransactions(month: string) {
   return useQuery({ queryKey: ['transactions', month], queryFn: () => fetchTransactions(month), retry: false })
 }
 
+// Not cached after the form closes: it fills its fields only once, so opening it from an old
+// copy would save old values over newer ones.
 export function useTransaction(id: string) {
-  return useQuery({ queryKey: ['transaction', id], queryFn: () => fetchTransaction(id), retry: false })
+  return useQuery({
+    queryKey: ['transaction', id],
+    queryFn: () => fetchTransaction(id),
+    retry: false,
+    gcTime: 0,
+  })
 }
 
 // Every write invalidates both prefixes, since a month list and a single transaction can show

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { updateCategory, type Category } from '../../api/categories'
 import { errorMessage } from '../../api/errorMessage'
+import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { CreateCategoryForm, EditCategoryForm } from './CategoryForm'
 import { useCategories, useCategoryMutation } from './useCategories'
 
@@ -37,6 +38,7 @@ function ArchiveError({ error }: { error: unknown }) {
 
 function ActiveRow({ category, editing, focusAfter, onEdit, onCancel }: RowProps) {
   const archive = useArchive(category, true)
+  const { ref, remember } = useRestoreFocus<HTMLButtonElement>(archive.isPending)
 
   if (editing) {
     return (
@@ -71,11 +73,14 @@ function ActiveRow({ category, editing, focusAfter, onEdit, onCancel }: RowProps
           Editar
         </Button>
         <Button
+          ref={ref}
           variant="outline"
           size="sm"
           disabled={archive.isPending}
           aria-label={`Arquivar ${category.name}`}
-          onClick={() => archive.mutate(undefined, { onSuccess: () => focusAfter(ARCHIVED_FOCUS) })}
+          onClick={() =>
+            archive.mutate(undefined, { onSuccess: () => focusAfter(ARCHIVED_FOCUS), onError: remember })
+          }
         >
           Arquivar
         </Button>
@@ -87,6 +92,7 @@ function ActiveRow({ category, editing, focusAfter, onEdit, onCancel }: RowProps
 
 function ArchivedRow({ category, focusAfter }: Pick<RowProps, 'category' | 'focusAfter'>) {
   const restore = useArchive(category, false)
+  const { ref, remember } = useRestoreFocus<HTMLButtonElement>(restore.isPending)
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
@@ -94,11 +100,14 @@ function ArchivedRow({ category, focusAfter }: Pick<RowProps, 'category' | 'focu
       <Name>{category.name}</Name>
       <span className="text-muted-foreground">{category.type === 'INCOME' ? 'Entrada' : 'Saída'}</span>
       <Button
+        ref={ref}
         variant="outline"
         size="sm"
         disabled={restore.isPending}
         aria-label={`Restaurar ${category.name}`}
-        onClick={() => restore.mutate(undefined, { onSuccess: () => focusAfter(editFocus(category)) })}
+        onClick={() =>
+          restore.mutate(undefined, { onSuccess: () => focusAfter(editFocus(category)), onError: remember })
+        }
       >
         Restaurar
       </Button>
@@ -108,7 +117,7 @@ function ArchivedRow({ category, focusAfter }: Pick<RowProps, 'category' | 'focu
 }
 
 export function CategoriesPage() {
-  const { data: categories, isPending, isError, refetch } = useCategories()
+  const { data: categories, isPending, refetch } = useCategories()
   const [editingId, setEditingId] = useState<string>()
   const [pendingFocus, setPendingFocus] = useState<string>()
   const page = useRef<HTMLDivElement>(null)
@@ -123,7 +132,8 @@ export function CategoriesPage() {
   }, [pendingFocus, categories])
 
   if (isPending) return <p role="status">Carregando...</p>
-  if (isError) {
+  // With data, a failed refresh keeps the screen, and what was typed in it.
+  if (!categories) {
     return (
       <div className="flex flex-col items-start gap-4">
         <p role="alert">Não foi possível carregar as categorias.</p>

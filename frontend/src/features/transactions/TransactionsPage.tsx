@@ -22,7 +22,7 @@ function TransactionRow({ transaction, onMissing }: { transaction: Transaction; 
         <Link to={`/lancamentos/${transaction.id}`} className="break-words font-medium underline-offset-4 hover:underline">
           {transaction.description}
         </Link>
-        <p className="text-muted-foreground">
+        <p className="break-words text-muted-foreground">
           <span>{income ? 'Entrada' : 'Saída'}</span> · <span>{transaction.category.name}</span>
         </p>
       </div>
@@ -40,7 +40,7 @@ export function TransactionsPage() {
   const [params] = useSearchParams()
   const requested = params.get('mes')
   const month = isMonth(requested) ? requested : currentMonth()
-  const { data: transactions, isPending, isError, refetch } = useTransactions(month)
+  const { data: transactions, isPending, refetch } = useTransactions(month)
   const [missing, setMissing] = useState<{ month: string; message: string }>()
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -52,7 +52,7 @@ export function TransactionsPage() {
   let content
   if (isPending) {
     content = <p role="status">Carregando...</p>
-  } else if (isError) {
+  } else if (!transactions) {
     content = (
       <div className="flex flex-col items-start gap-4">
         <p role="alert">Não foi possível carregar os lançamentos.</p>

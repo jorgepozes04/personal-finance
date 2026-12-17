@@ -1,22 +1,33 @@
 import { Link } from 'react-router'
-import { addMonths, formatMonth } from '../../lib/dates'
+import { addMonths, formatMonth, isMonth } from '../../lib/dates'
 import { monthPath } from './paths'
 
 type Props = { month: string; titleRef?: React.Ref<HTMLHeadingElement> }
 
 export function MonthPicker({ month, titleRef }: Props) {
   const link = 'rounded-md border bg-white px-3 py-1.5 hover:bg-muted'
+  const previous = addMonths(month, -1)
+  const next = addMonths(month, 1)
+  // At the ends of the range, an empty span keeps the title in place.
   return (
     <div className="flex items-center justify-between gap-2">
-      <Link to={monthPath(addMonths(month, -1))} className={link}>
-        <span aria-hidden>‹ </span>Mês anterior
-      </Link>
+      {isMonth(previous) ? (
+        <Link to={monthPath(previous)} className={link}>
+          <span aria-hidden>‹ </span>Mês anterior
+        </Link>
+      ) : (
+        <span />
+      )}
       <h2 ref={titleRef} tabIndex={-1} className="text-center text-lg font-semibold first-letter:uppercase">
         {formatMonth(month)}
       </h2>
-      <Link to={monthPath(addMonths(month, 1))} className={link}>
-        Próximo mês<span aria-hidden> ›</span>
-      </Link>
+      {isMonth(next) ? (
+        <Link to={monthPath(next)} className={link}>
+          Próximo mês<span aria-hidden> ›</span>
+        </Link>
+      ) : (
+        <span />
+      )}
     </div>
   )
 }

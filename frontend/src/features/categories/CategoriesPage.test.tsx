@@ -44,6 +44,13 @@ async function openArchived(user: UserEvents) {
   await user.click(screen.getByText(/^Arquivadas/))
 }
 
+// Real browsers drop the focus from a button that becomes disabled, jsdom does not. The wait
+// lets the disabled button be rendered first.
+async function blurWhileDisabled() {
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
 describe('category list', () => {
   it('is reachable from the navigation', async () => {
     serves([])
@@ -85,6 +92,21 @@ describe('category list', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
     expect(await screen.findByText('Salário')).toBeInTheDocument()
+  })
+
+  it('keeps the screen and what was typed when a background refresh fails', async () => {
+    const user = await openPage()
+    const form = screen.getByRole('form', { name: 'Nova categoria' })
+    await user.type(within(form).getByLabelText('Nome'), 'Merc')
+    routes[LIST] = status(502)
+
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+    await waitFor(() => expect(queryClient.getQueryState(['categories'])?.status).toBe('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(screen.getByRole('form', { name: 'Nova categoria' })).toBe(form)
+    expect(within(form).getByLabelText('Nome')).toHaveValue('Merc')
+    expect(screen.queryByText('Não foi possível carregar as categorias.')).not.toBeInTheDocument()
   })
 })
 
@@ -246,6 +268,37 @@ describe('archiving and restoring', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
     expect(namesIn('Saídas')).toEqual(['Moradia', 'Mercado'])
+  })
+
+  it.each([
+    ['Arquivar Moradia', 'PUT /api/categories/c2'],
+    ['Restaurar Presentes', 'PUT /api/categories/c4'],
+  ])('returns the focus to "%s" after a slow failure', async (name, request) => {
+    const user = await openPage()
+    routes[request] = async () => {
+      await blurWhileDisabled()
+      return new Response(null, { status: 500 })
+    }
+    await openArchived(user)
+
+    await user.click(screen.getByRole('button', { name }))
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus())
+  })
+
+  it('moves the focus to the archived list after a slow success, even if the refresh fails', async () => {
+    const user = await openPage()
+    routes['PUT /api/categories/c2'] = async () => {
+      await blurWhileDisabled()
+      routes[LIST] = status(502)
+      return Response.json({ ...housing, archived: true })
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Arquivar Moradia' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Arquivar Moradia' })).toBeEnabled())
+    expect(screen.getByText(/^Arquivadas/)).toHaveFocus()
   })
 })
 

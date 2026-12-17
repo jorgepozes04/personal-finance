@@ -1,8 +1,8 @@
 import { Button } from '@/components/ui/button'
-import { errorMessage } from '../../api/errorMessage'
+import { errorMessage, generalError } from '../../api/errorMessage'
 import { settleTransaction, unsettleTransaction, type Transaction } from '../../api/transactions'
+import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { today } from '../../lib/dates'
-import { useRestoreFocus } from './useRestoreFocus'
 import { isNotFound, useTransactionMutation } from './useTransactions'
 
 type Props = {
@@ -37,7 +37,7 @@ export function SettlementButton({ transaction, onMissing }: Props) {
         {action}
       </Button>
       {change.isError && !isNotFound(change.error) && (
-        <p role="alert" className="basis-full text-red-700">{errorMessage(change.error)}</p>
+        <p role="alert" className="basis-full text-red-700">{generalError(change.error, [])}</p>
       )}
     </>
   )
