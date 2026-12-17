@@ -1,11 +1,28 @@
-import { ServerStatus } from './features/status/ServerStatus'
+import { Route, Routes } from 'react-router'
+import { AuthLayout } from './features/auth/AuthLayout'
+import { LoginPage } from './features/auth/LoginPage'
+import { RegisterPage } from './features/auth/RegisterPage'
+import { RequireAuth } from './features/auth/RequireAuth'
+import { ErrorBoundary } from './features/errors/ErrorBoundary'
+import { NotFoundPage } from './features/errors/NotFoundPage'
+import { HomePage } from './features/home/HomePage'
+import { AppLayout } from './layout/AppLayout'
 
 export default function App() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-stone-50 p-6 text-center text-stone-900">
-      <h1 className="text-3xl font-semibold">Personal Finance</h1>
-      <p className="text-stone-600">Controle suas entradas, saídas e faturas em um só lugar.</p>
-      <ServerStatus />
-    </main>
+    <ErrorBoundary>
+      <Routes>
+        <Route element={<AuthLayout />}>
+          <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/cadastro" element={<RegisterPage />} />
+        </Route>
+        <Route element={<RequireAuth />}>
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<HomePage />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </ErrorBoundary>
   )
 }
