@@ -6,6 +6,7 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,7 +49,7 @@ public class TransactionService {
 
     @Transactional
     public Transaction update(UUID userId, UUID id, UpdateTransactionRequest request) {
-        var transaction = find(userId, id);
+        var transaction = findForUpdate(userId, id);
         var category = usableCategory(userId, request.categoryId(), transaction.getCategory());
         transaction.update(category, request.description(), request.amount(), request.dueOn());
         return transactions.saveAndFlush(transaction);
@@ -56,12 +57,12 @@ public class TransactionService {
 
     @Transactional
     public void delete(UUID userId, UUID id) {
-        transactions.delete(find(userId, id));
+        transactions.delete(findForUpdate(userId, id));
     }
 
     @Transactional
     public Transaction settle(UUID userId, UUID id, LocalDate date) {
-        var transaction = find(userId, id);
+        var transaction = findForUpdate(userId, id);
         requireNotFuture(date);
         transaction.settle(date);
         return transactions.saveAndFlush(transaction);
@@ -69,7 +70,7 @@ public class TransactionService {
 
     @Transactional
     public Transaction unsettle(UUID userId, UUID id) {
-        var transaction = find(userId, id);
+        var transaction = findForUpdate(userId, id);
         transaction.unsettle();
         return transactions.saveAndFlush(transaction);
     }
@@ -77,6 +78,14 @@ public class TransactionService {
     private Transaction find(UUID userId, UUID id) {
         return transactions.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new NotFoundException(TransactionMessages.NOT_FOUND));
+    }
+
+    /** Locks the row until the end of the transaction. The category is loaded apart, without a lock. */
+    private Transaction findForUpdate(UUID userId, UUID id) {
+        var transaction = transactions.findForUpdateByIdAndUserId(id, userId)
+                .orElseThrow(() -> new NotFoundException(TransactionMessages.NOT_FOUND));
+        Hibernate.initialize(transaction.getCategory());
+        return transaction;
     }
 
     /** The category must be the user's own, and not archived unless the transaction already uses it. */

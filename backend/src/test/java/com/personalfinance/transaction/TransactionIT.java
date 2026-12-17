@@ -88,8 +88,10 @@ class TransactionIT {
         var client = ApiClient.loggedIn(port);
         var category = categoryId(client, "Moradia");
 
+        var ten = client.postJson("/api/transactions", body("Inteiro", "\"10\"", "2026-12-05", category));
         var created = client.postJson("/api/transactions", body("Notação", "\"1e2\"", "2026-12-05", category));
 
+        assertThat(read(ten).get("amount").asString()).isEqualTo("10.00");
         assertThat(read(created).get("amount").asString()).isEqualTo("100.00");
         assertThat(get(client, read(created).get("id").asString()).get("amount").asString()).isEqualTo("100.00");
     }
