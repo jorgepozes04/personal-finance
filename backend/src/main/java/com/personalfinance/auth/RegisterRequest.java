@@ -27,4 +27,10 @@ public record RegisterRequest(
         name = name == null ? null : name.trim();
         email = Emails.normalize(email);
     }
+
+    // The generated toString() would print the password, e.g. in web DEBUG logs.
+    @Override
+    public String toString() {
+        return "RegisterRequest[name=" + name + ", email=" + email + "]";
+    }
 }
