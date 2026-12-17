@@ -108,6 +108,8 @@ class RegistrationIT {
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(JSON.readTree(response.body()).get("errors").get("name").asString())
                 .isEqualTo("Remova os caracteres inválidos.");
+        var trailing = client.postJson("/api/auth/register", body("Ana\u0000", uniqueEmail(), "senha-segura"));
+        assertThat(trailing.statusCode()).isEqualTo(400);
     }
 
     @Test
