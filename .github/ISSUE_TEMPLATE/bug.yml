@@ -1,0 +1,17 @@
+name: Erro
+description: Relatar algo que não funciona como deveria
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Este repositório é público. Não inclua dados financeiros reais."
+  - type: textarea
+    attributes:
+      label: O que aconteceu e o que era esperado
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Passos para reproduzir
+    validations:
+      required: true

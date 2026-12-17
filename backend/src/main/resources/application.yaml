@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: personal-finance
+  config:
+    import: optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:personal_finance}
+    username: ${POSTGRES_USER:personal_finance}
+    password: ${POSTGRES_PASSWORD:personal_finance}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
