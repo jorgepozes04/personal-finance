@@ -40,15 +40,15 @@ npm run dev
 
 Abra http://localhost:5173. Você verá a tela de login, com o aviso "Servidor online" e o link "Criar conta". Cadastre-se para entrar; a página inicial mostra uma saudação com o seu nome. As sessões ficam em memória, então reiniciar a API encerra o login.
 
+No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o `npm`, use `npm.cmd`.
+
+Se a porta 5432 estiver ocupada, copie `.env.example` para `.env` e altere `POSTGRES_PORT`.
+
 ## O que já funciona
 
 - **Categorias** (`/categorias`): toda conta nova começa com nove categorias, de entrada e de saída. Você cria categorias, edita nome e cor, arquiva e restaura. Elas nunca são excluídas, para que os lançamentos antigos mantenham a sua. O tipo não muda depois de criada, e o nome é único por tipo, mesmo entre as arquivadas.
 - **Lançamentos** (`/lancamentos`): a lista mostra um mês por vez, pelo vencimento, com botões para o mês anterior e o próximo; o mês escolhido fica na URL. Você registra uma entrada ou uma saída com descrição, valor (como `1.234,56`), vencimento e categoria, e pode marcá-la como já recebida ou paga. Na lista, "Marcar como pago" ou "Marcar como recebido" quita o lançamento com a data de hoje e "Desfazer" volta a pendente. Cada lançamento pode ser editado e excluído, com confirmação.
 - Cada pessoa vê apenas os próprios dados.
-
-No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o `npm`, use `npm.cmd`.
-
-Se a porta 5432 estiver ocupada, copie `.env.example` para `.env` e altere `POSTGRES_PORT`.
 
 ## Testes
 
@@ -66,7 +66,17 @@ npm test
 npm run build
 ```
 
-O contrato da API (`backend/openapi.json`) é gerado pelos testes do backend. Depois de mudá-lo, rode `npm run api:types` em `frontend/` para atualizar os tipos.
+Os testes do backend comparam a API com o contrato versionado (`backend/openapi.json`) e falham se ele estiver desatualizado. Depois de mudar controladores ou DTOs, regenere o contrato em `backend/` e os tipos em `frontend/`:
+
+```bash
+cd backend
+./mvnw verify -Dit.test=OpenApiContractIT -Dopenapi.update=true
+```
+
+```bash
+cd frontend
+npm run api:types
+```
 
 ## Estrutura
 
