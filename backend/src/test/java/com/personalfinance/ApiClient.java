@@ -55,6 +55,13 @@ public class ApiClient {
         return cookies.getCookieStore().getCookies().stream().filter(c -> c.getName().equals(name)).findFirst();
     }
 
+    /** Plants a cookie as if the browser already had it, e.g. to replay an old session id. */
+    public void setCookie(String name, String value) {
+        var cookie = new HttpCookie(name, value);
+        cookie.setPath("/");
+        cookies.getCookieStore().add(URI.create(baseUrl), cookie);
+    }
+
     private String csrfToken() {
         if (cookie(CSRF_COOKIE).isEmpty()) {
             get("/api/auth/me");

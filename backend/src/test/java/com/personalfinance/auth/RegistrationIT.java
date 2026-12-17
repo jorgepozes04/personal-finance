@@ -45,6 +45,7 @@ class RegistrationIT {
         assertThat(response.body()).doesNotContain("password");
         var hash = jdbcTemplate.queryForObject("SELECT password_hash FROM users WHERE email = ?", String.class, email);
         assertThat(hash).startsWith("{bcrypt}");
+        assertThat(client.cookie("JSESSIONID")).isEmpty();
         assertThat(client.get("/api/auth/me").statusCode()).isEqualTo(401);
     }
 
@@ -65,11 +66,13 @@ class RegistrationIT {
     void rejectsDuplicateEmailIgnoringCase() throws Exception {
         var client = new ApiClient(port);
         var email = uniqueEmail();
-        client.postJson("/api/auth/register", body("Ana", email, "senha-segura"));
+        var first = client.postJson("/api/auth/register", body("Ana", email, "senha-segura"));
+        assertThat(first.statusCode()).isEqualTo(201);
 
         var response = client.postJson("/api/auth/register", body("Ana", email.toUpperCase(), "senha-segura"));
 
         assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(response.headers().firstValue("Content-Type").orElse("")).startsWith("application/problem+json");
         assertThat(JSON.readTree(response.body()).get("detail").asString())
                 .isEqualTo("Já existe uma conta com este e-mail.");
     }
