@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 public record CreateTransactionRequest(
         @NotBlank(message = "Informe uma descrição.")
@@ -33,6 +34,7 @@ public record CreateTransactionRequest(
         UUID categoryId,
 
         @SupportedDate
+        @JsonDeserialize(using = EmptyDateIsInvalid.class)
         LocalDate settledOn) {
 
     public CreateTransactionRequest {

@@ -88,6 +88,24 @@ class SettlementIT {
         assertPending(read(withNull));
     }
 
+    /** Jackson reads an empty date as null, which would silently create a pending transaction. */
+    @Test
+    void creatingWithAnEmptySettlementDateIsRefused() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var category = categoryId(client, "Moradia");
+
+        for (var settledOn : new String[] { "", "  " }) {
+            var response = client.postJson("/api/transactions", body("Vazia", "10", "2026-12-05", category, settledOn));
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(400);
+            assertThat(read(response).get("errors").get("settledOn").asString()).isEqualTo("Informe uma data válida.");
+        }
+        var unreadable = client.postJson("/api/transactions", body("Texto", "10", "2026-12-05", category, "amanhã"));
+
+        assertThat(unreadable.statusCode()).isEqualTo(400);
+        assertThat(read(unreadable).get("detail").asString()).isEqualTo("Não foi possível ler os dados enviados.");
+        assertThat(JSON.readTree(client.get("/api/transactions?month=2026-12").body())).isEmpty();
+    }
+
     @Test
     void todayIsAcceptedAndTheFutureIsNot() throws Exception {
         var client = ApiClient.loggedIn(port);
