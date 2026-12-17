@@ -1,6 +1,6 @@
 # 2. Autenticação por sessão em cookie
 
-**Situação:** aceita em 2026-12-17; implementação prevista para a etapa 1
+**Situação:** aceita em 2026-12-17
 
 ## Contexto
 
@@ -15,4 +15,4 @@ Usar Spring Security com sessão no servidor, cookie `HttpOnly` e proteção CSR
 - O logout encerra a sessão imediatamente, e o JavaScript nunca lê a credencial.
 - Frontend e API precisam ficar na mesma origem. Em desenvolvimento, o proxy do Vite cuida disso.
 - Um app móvel futuro pode exigir outro mecanismo.
-- Para rodar mais de uma instância, será preciso compartilhar as sessões.
+- As sessões ficam na memória da API: reiniciá-la encerra todas. Para rodar mais de uma instância, será preciso compartilhá-las.
