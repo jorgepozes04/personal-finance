@@ -93,6 +93,23 @@ describe('apiFetch', () => {
     expect((error as ApiError).detail).toBe('E-mail já cadastrado.')
   })
 
+  it('rejects with ApiError when a 200 body is not valid JSON', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>spa</html>', { status: 200 })))
+
+    const error = await apiFetch('/api/auth/me').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(200)
+    expect((error as ApiError).detail).toBeUndefined()
+    expect((error as ApiError).fieldErrors).toEqual({})
+  })
+
+  it('resolves to undefined on a 200 with an empty body', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 200 })))
+
+    await expect(apiFetch('/api/auth/me')).resolves.toBeUndefined()
+  })
+
   it('resolves to undefined on 204', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
 

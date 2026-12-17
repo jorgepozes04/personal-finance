@@ -33,13 +33,15 @@ async function ensureXsrfToken(): Promise<string | undefined> {
   return readXsrfToken()
 }
 
-async function parseJson(response: Response): Promise<unknown> {
+type Parsed = { empty: true } | { empty: false; valid: boolean; value?: unknown }
+
+async function parseBody(response: Response): Promise<Parsed> {
   const text = await response.text()
-  if (!text) return undefined
+  if (!text) return { empty: true }
   try {
-    return JSON.parse(text)
+    return { empty: false, valid: true, value: JSON.parse(text) }
   } catch {
-    return undefined
+    return { empty: false, valid: false }
   }
 }
 
@@ -69,7 +71,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
 
   const response = await fetch(path, { ...init, headers, signal })
-  const body = await parseJson(response)
+  const parsed = await parseBody(response)
+  const body = parsed.empty || !parsed.valid ? undefined : parsed.value
   if (!response.ok) throw toApiError(response.status, body)
+  if (!parsed.empty && !parsed.valid) throw new ApiError(response.status)
   return body as T
 }
