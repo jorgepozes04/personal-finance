@@ -4,8 +4,8 @@ import { Link, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '../../api/client'
 import { readAuthState, type AuthLocationState } from './authLocation'
-import { errorMessage } from './errorMessage'
-import { FormField } from './FormField'
+import { errorMessage } from '../../api/errorMessage'
+import { FormField } from '../../components/FormField'
 import { startSession } from './startSession'
 
 function loginErrorMessage(error: unknown): string {

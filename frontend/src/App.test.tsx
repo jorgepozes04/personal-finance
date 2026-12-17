@@ -1,75 +1,29 @@
-import { QueryClientProvider, useQuery, type QueryClient } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from './App'
+import { QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { describe, expect, it } from 'vitest'
 import { apiFetch } from './api/client'
 import { RequireAuth } from './features/auth/RequireAuth'
-import { createQueryClient } from './queryClient'
+import {
+  ana,
+  bia,
+  countOf,
+  deferred,
+  json,
+  logsIn,
+  logsOut,
+  networkFailure,
+  never,
+  ok,
+  queryClient,
+  renderApp,
+  renderLoggedIn,
+  requests,
+  routes,
+  status,
+  type UserEvents,
+} from './test/renderApp'
 
-type Handler = () => Response | Promise<Response>
-
-const ana = { id: '1', name: 'Ana', email: 'ana@example.com' }
-const bia = { id: '2', name: 'Bia', email: 'bia@example.com' }
-const ok = (body: unknown) => () => Response.json(body)
-const status = (code: number) => () => new Response(null, { status: code })
-const json = (code: number, body: object) => () => Response.json(body, { status: code })
-const networkFailure = () => Promise.reject(new TypeError('Failed to fetch'))
-const never = () => new Promise<Response>(() => {})
-
-let queryClient: QueryClient
-let routes: Record<string, Handler>
-let requests: string[]
-
-function countOf(request: string) {
-  return requests.filter((made) => made === request).length
-}
-
-// A successful login changes what /me answers, as in the real API.
-function logsIn() {
-  routes['GET /api/auth/me'] = ok(ana)
-  return new Response(null, { status: 204 })
-}
-
-function logsOut() {
-  routes['GET /api/auth/me'] = status(401)
-  return new Response(null, { status: 204 })
-}
-
-function deferred() {
-  let resolve!: (response: Response) => void
-  const promise = new Promise<Response>((done) => {
-    resolve = done
-  })
-  return { promise, resolve }
-}
-
-function CurrentLocation() {
-  const { pathname, search } = useLocation()
-  return <output data-testid="location">{pathname + search}</output>
-}
-
-function renderApp(path = '/') {
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-        <CurrentLocation />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-  return userEvent.setup()
-}
-
-async function renderLoggedIn() {
-  routes['GET /api/auth/me'] = ok(ana)
-  const user = renderApp()
-  await screen.findByText('Olá, Ana')
-  return user
-}
-
-type UserEvents = ReturnType<typeof userEvent.setup>
 
 async function submitLogin(user: UserEvents) {
   await user.type(await screen.findByLabelText('E-mail'), 'ana@example.com')
@@ -85,30 +39,6 @@ async function submitRegistration(user: UserEvents) {
 }
 
 const loginHeading = () => screen.findByRole('heading', { name: 'Entrar' })
-
-beforeEach(() => {
-  // With the cookie present, writes do not make an extra GET /api/auth/me.
-  document.cookie = 'XSRF-TOKEN=test; path=/'
-  queryClient = createQueryClient()
-  requests = []
-  routes = {
-    'GET /api/auth/me': status(401),
-    'GET /actuator/health': ok({ status: 'UP' }),
-  }
-  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
-    const request = `${init?.method ?? 'GET'} ${path}`
-    requests.push(request)
-    const handler = routes[request]
-    if (!handler) throw new Error(`Unexpected request: ${request}`)
-    return handler()
-  })
-})
-
-afterEach(() => {
-  cleanup()
-  queryClient.clear()
-  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
-})
 
 describe('session check', () => {
   it('sends an anonymous visitor to the login screen', async () => {
@@ -266,6 +196,27 @@ describe('registration', () => {
       'Mínimo de 8 caracteres Senha muito curta.',
     )
     expect(screen.getByLabelText('Nome')).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('focuses the first invalid field', async () => {
+    routes['POST /api/auth/register'] = json(400, {
+      errors: { email: 'Informe um e-mail válido.', password: 'Senha muito curta.' },
+    })
+    const user = renderApp('/cadastro')
+
+    await submitRegistration(user)
+
+    await screen.findByText('Informe um e-mail válido.')
+    expect(screen.getByLabelText('E-mail')).toHaveFocus()
+  })
+
+  it('shows a general error when the API reports a field the form does not have', async () => {
+    routes['POST /api/auth/register'] = json(400, { errors: { terms: 'Aceite os termos.' } })
+    const user = renderApp('/cadastro')
+
+    await submitRegistration(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aceite os termos.')
   })
 
   it('shows that the email is already in use', async () => {

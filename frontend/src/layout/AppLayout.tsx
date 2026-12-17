@@ -6,6 +6,14 @@ import type { RequireAuthContext } from '../features/auth/RequireAuth'
 import { useSession } from '../features/auth/useSession'
 import { endSession, isUnauthorized } from '../queryClient'
 
+function NavItem({ to, end, children }: { to: string; end?: boolean; children: string }) {
+  return (
+    <NavLink to={to} end={end} className="underline-offset-4 hover:underline aria-[current=page]:font-medium">
+      {children}
+    </NavLink>
+  )
+}
+
 export function AppLayout() {
   const queryClient = useQueryClient()
   const { data: user } = useSession()
@@ -27,9 +35,10 @@ export function AppLayout() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <p className="font-semibold">Personal Finance</p>
           <nav aria-label="Principal">
-            <NavLink to="/" end className="underline-offset-4 hover:underline aria-[current=page]:font-medium">
-              Início
-            </NavLink>
+            <ul className="flex gap-4">
+              <li><NavItem to="/" end>Início</NavItem></li>
+              <li><NavItem to="/categorias">Categorias</NavItem></li>
+            </ul>
           </nav>
           <div className="ml-auto flex min-w-0 items-center gap-3">
             <span className="truncate">{user?.name}</span>
