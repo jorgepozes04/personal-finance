@@ -4,7 +4,7 @@
 
 Aplicação web de controle financeiro pessoal: entradas, saídas, despesas fixas, cartão de crédito com parcelas e dashboards.
 
-**Situação:** em desenvolvimento. A fundação e o acesso estão prontos: API, banco, CI, cadastro, login e logout. As funcionalidades financeiras vêm nas próximas etapas.
+**Situação:** em desenvolvimento. A fundação, o acesso e os lançamentos estão prontos: API, banco, CI, cadastro, login, categorias e lançamentos de entradas e saídas. Lançamentos fixos, cartão de crédito e dashboards vêm nas próximas etapas.
 
 ## Tecnologias
 
@@ -40,6 +40,12 @@ npm run dev
 
 Abra http://localhost:5173. Você verá a tela de login, com o aviso "Servidor online" e o link "Criar conta". Cadastre-se para entrar; a página inicial mostra uma saudação com o seu nome. As sessões ficam em memória, então reiniciar a API encerra o login.
 
+## O que já funciona
+
+- **Categorias** (`/categorias`): toda conta nova começa com nove categorias, de entrada e de saída. Você cria categorias, edita nome e cor, arquiva e restaura. Elas nunca são excluídas, para que os lançamentos antigos mantenham a sua. O tipo não muda depois de criada, e o nome é único por tipo, mesmo entre as arquivadas.
+- **Lançamentos** (`/lancamentos`): a lista mostra um mês por vez, pelo vencimento, com botões para o mês anterior e o próximo; o mês escolhido fica na URL. Você registra uma entrada ou uma saída com descrição, valor (como `1.234,56`), vencimento e categoria, e pode marcá-la como já recebida ou paga. Na lista, "Marcar como pago" ou "Marcar como recebido" quita o lançamento com a data de hoje e "Desfazer" volta a pendente. Cada lançamento pode ser editado e excluído, com confirmação.
+- Cada pessoa vê apenas os próprios dados.
+
 No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o `npm`, use `npm.cmd`.
 
 Se a porta 5432 estiver ocupada, copie `.env.example` para `.env` e altere `POSTGRES_PORT`.
@@ -60,6 +66,8 @@ npm test
 npm run build
 ```
 
+O contrato da API (`backend/openapi.json`) é gerado pelos testes do backend. Depois de mudá-lo, rode `npm run api:types` em `frontend/` para atualizar os tipos.
+
 ## Estrutura
 
 ```
@@ -72,7 +80,7 @@ docs/       design do projeto, planos e decisões de arquitetura
 
 - [x] Etapa 0: fundação
 - [x] Etapa 1: cadastro e login
-- [ ] Etapa 2: categorias e lançamentos
+- [x] Etapa 2: categorias e lançamentos
 - [ ] Etapa 3: lançamentos fixos
 - [ ] Etapa 4: cartão de crédito e faturas
 - [ ] Etapa 5: dashboard
