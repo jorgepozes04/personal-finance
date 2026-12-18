@@ -7,6 +7,7 @@ Controle financeiro pessoal. API Spring Boot em `backend/`, React em `frontend/`
 - Banco: `docker compose up -d --wait`
 - Backend (em `backend/`): `./mvnw spring-boot:run`, `./mvnw verify` (exige Docker)
 - Frontend (em `frontend/`): `npm run dev`, `npm run lint`, `npm test`, `npm run build`
+- Contrato da API: após mudar controladores ou DTOs, `./mvnw verify -Dit.test=OpenApiContractIT -Dopenapi.update=true` (em `backend/`) e depois `npm run api:types` (em `frontend/`)
 
 ## Convenções
 

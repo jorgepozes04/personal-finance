@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { SubmitEvent } from 'react'
+import { useRef, type SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { register } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { readAuthState, type AuthLocationState } from './authLocation'
-import { errorMessage } from './errorMessage'
-import { FormField } from './FormField'
+import { generalError } from '../../api/errorMessage'
+import { FormField } from '../../components/FormField'
+import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { startSession } from './startSession'
 
 export function RegisterPage() {
@@ -30,7 +31,9 @@ export function RegisterPage() {
 
   const { error } = registration
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : {}
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0
+  const alert = generalError(error, ['name', 'email', 'password'])
+  const formRef = useRef<HTMLFormElement>(null)
+  useFocusFirstInvalid(formRef, error)
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -43,9 +46,9 @@ export function RegisterPage() {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Criar conta</h1>
-      {error && !hasFieldErrors && <p role="alert" className="text-red-700">{errorMessage(error)}</p>}
+      {alert && <p role="alert" className="text-red-700">{alert}</p>}
       <FormField label="Nome" name="name" autoComplete="name" error={fieldErrors.name} />
       <FormField label="E-mail" name="email" type="email" autoComplete="email" error={fieldErrors.email} />
       <FormField

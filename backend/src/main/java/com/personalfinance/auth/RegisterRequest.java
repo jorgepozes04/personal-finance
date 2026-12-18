@@ -2,6 +2,7 @@ package com.personalfinance.auth;
 
 import com.personalfinance.user.Emails;
 import com.personalfinance.web.MaxUtf8Bytes;
+import com.personalfinance.web.NoControlCharacters;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -11,6 +12,7 @@ import jakarta.validation.constraints.Size;
 public record RegisterRequest(
         @NotBlank(message = "Informe seu nome.")
         @Size(max = 120, message = "O nome deve ter no máximo 120 caracteres.")
+        @NoControlCharacters
         String name,
 
         @NotBlank(message = "Informe um e-mail válido.")
@@ -24,7 +26,7 @@ public record RegisterRequest(
         String password) {
 
     public RegisterRequest {
-        name = name == null ? null : name.trim();
+        name = name == null ? null : name.strip();
         email = Emails.normalize(email);
     }
 

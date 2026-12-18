@@ -19,7 +19,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "logging.level.org.hibernate.orm.jdbc.error=OFF") // expected duplicate-key failures
 class RegistrationIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -97,6 +98,30 @@ class RegistrationIT {
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(JSON.readTree(response.body()).get("errors").get("password").asString())
                 .isEqualTo("A senha é longa demais.");
+    }
+
+    @Test
+    void rejectsControlCharactersInName() throws Exception {
+        var client = new ApiClient(port);
+
+        var response = client.postJson("/api/auth/register", body("A\u0000na", uniqueEmail(), "senha-segura"));
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(response.body()).get("errors").get("name").asString())
+                .isEqualTo("Remova os caracteres inválidos.");
+        var trailing = client.postJson("/api/auth/register", body("Ana\u0000", uniqueEmail(), "senha-segura"));
+        assertThat(trailing.statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void rejectsMalformedJson() throws Exception {
+        var client = new ApiClient(port);
+
+        var response = client.postJson("/api/auth/register", "{\"name\":");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(response.body()).get("detail").asString())
+                .isEqualTo("Não foi possível ler os dados enviados.");
     }
 
     @Test

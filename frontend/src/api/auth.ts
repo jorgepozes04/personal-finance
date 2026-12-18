@@ -1,6 +1,9 @@
 import { ApiError, apiFetch } from './client'
+import { sendJson } from './json'
+import type { components } from './schema'
 
-export type User = { id: string; name: string; email: string }
+export type User = components['schemas']['UserResponse']
+export type RegisterInput = components['schemas']['RegisterRequest']
 
 export async function fetchMe(): Promise<User | null> {
   try {
@@ -11,12 +14,8 @@ export async function fetchMe(): Promise<User | null> {
   }
 }
 
-export function register(input: { name: string; email: string; password: string }): Promise<User> {
-  return apiFetch<User>('/api/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
+export function register(input: RegisterInput): Promise<User> {
+  return sendJson<User>('POST', '/api/auth/register', input)
 }
 
 export function login(input: { email: string; password: string }): Promise<void> {

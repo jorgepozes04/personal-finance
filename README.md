@@ -4,7 +4,7 @@
 
 Aplicação web de controle financeiro pessoal: entradas, saídas, despesas fixas, cartão de crédito com parcelas e dashboards.
 
-**Situação:** em desenvolvimento. A fundação e o acesso estão prontos: API, banco, CI, cadastro, login e logout. As funcionalidades financeiras vêm nas próximas etapas.
+**Situação:** em desenvolvimento. A fundação, o acesso e os lançamentos estão prontos: API, banco, CI, cadastro, login, categorias e lançamentos de entradas e saídas. Lançamentos fixos, cartão de crédito e dashboards vêm nas próximas etapas.
 
 ## Tecnologias
 
@@ -44,6 +44,12 @@ No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o
 
 Se a porta 5432 estiver ocupada, copie `.env.example` para `.env` e altere `POSTGRES_PORT`.
 
+## O que já funciona
+
+- **Categorias** (`/categorias`): toda conta nova começa com nove categorias, de entrada e de saída. Você cria categorias, edita nome e cor, arquiva e restaura. Elas nunca são excluídas, para que os lançamentos antigos mantenham a sua. O tipo não muda depois de criada, e o nome é único por tipo, mesmo entre as arquivadas.
+- **Lançamentos** (`/lancamentos`): a lista mostra um mês por vez, pelo vencimento, com botões para o mês anterior e o próximo; o mês escolhido fica na URL. Você registra uma entrada ou uma saída com descrição, valor (como `1.234,56`), vencimento e categoria, e pode marcá-la como já recebida ou paga. Na lista, "Marcar como pago" ou "Marcar como recebido" quita o lançamento com a data de hoje e "Desfazer" volta a pendente. Cada lançamento pode ser editado e excluído, com confirmação.
+- Cada pessoa vê apenas os próprios dados.
+
 ## Testes
 
 Os testes do backend usam um PostgreSQL temporário, então o Docker precisa estar em execução.
@@ -60,6 +66,18 @@ npm test
 npm run build
 ```
 
+Os testes do backend comparam a API com o contrato versionado (`backend/openapi.json`) e falham se ele estiver desatualizado. Depois de mudar controladores ou DTOs, regenere o contrato em `backend/` e os tipos em `frontend/`:
+
+```bash
+cd backend
+./mvnw verify -Dit.test=OpenApiContractIT -Dopenapi.update=true
+```
+
+```bash
+cd frontend
+npm run api:types
+```
+
 ## Estrutura
 
 ```
@@ -72,7 +90,7 @@ docs/       design do projeto, planos e decisões de arquitetura
 
 - [x] Etapa 0: fundação
 - [x] Etapa 1: cadastro e login
-- [ ] Etapa 2: categorias e lançamentos
+- [x] Etapa 2: categorias e lançamentos
 - [ ] Etapa 3: lançamentos fixos
 - [ ] Etapa 4: cartão de crédito e faturas
 - [ ] Etapa 5: dashboard

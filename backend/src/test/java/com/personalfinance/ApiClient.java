@@ -13,6 +13,7 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /** One instance is one browser: it keeps its own cookies. */
@@ -28,6 +29,22 @@ public class ApiClient {
         this.baseUrl = "http://localhost:" + port;
     }
 
+    /** Registers a user with a unique e-mail and logs in. */
+    public static ApiClient loggedIn(int port) {
+        var client = new ApiClient(port);
+        var email = "user-" + UUID.randomUUID() + "@example.com";
+        var register = client.postJson("/api/auth/register",
+                "{\"name\":\"Test\",\"email\":\"" + email + "\",\"password\":\"senha-segura\"}");
+        if (register.statusCode() != 201) {
+            throw new IllegalStateException("Registration failed: " + register.statusCode());
+        }
+        var login = client.postForm("/api/auth/login", Map.of("email", email, "password", "senha-segura"));
+        if (login.statusCode() != 204) {
+            throw new IllegalStateException("Login failed: " + login.statusCode());
+        }
+        return client;
+    }
+
     public HttpResponse<String> get(String path) {
         return send(request(path).GET().build());
     }
@@ -36,6 +53,16 @@ public class ApiClient {
         return send(request(path).header("Content-Type", "application/json")
                 .header("X-XSRF-TOKEN", csrfToken())
                 .POST(BodyPublishers.ofString(json)).build());
+    }
+
+    public HttpResponse<String> putJson(String path, String json) {
+        return send(request(path).header("Content-Type", "application/json")
+                .header("X-XSRF-TOKEN", csrfToken())
+                .PUT(BodyPublishers.ofString(json)).build());
+    }
+
+    public HttpResponse<String> delete(String path) {
+        return send(request(path).header("X-XSRF-TOKEN", csrfToken()).DELETE().build());
     }
 
     public HttpResponse<String> postForm(String path, Map<String, String> fields) {
