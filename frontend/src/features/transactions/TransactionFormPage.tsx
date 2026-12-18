@@ -15,7 +15,7 @@ import { FormField } from '../../components/FormField'
 import { SelectField } from '../../components/SelectField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
-import { currentMonth, today } from '../../lib/dates'
+import { currentMonth, INVALID_DATE, today } from '../../lib/dates'
 import { parseAmount, toAmountInput } from '../../lib/money'
 import { useCategories } from '../categories/useCategories'
 import { monthPath } from './paths'
@@ -24,7 +24,6 @@ import { isNotFound, useTransaction, useTransactionMutation } from './useTransac
 type Kind = Category['type']
 
 const INVALID_AMOUNT = 'Informe um valor válido, como 1.234,56.'
-const INVALID_DATE = 'Informe uma data válida.'
 
 function BackLink({ to }: { to: string }) {
   return (

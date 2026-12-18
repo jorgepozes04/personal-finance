@@ -4,6 +4,8 @@ const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/
 const FIRST_MONTH = '2000-01'
 const LAST_MONTH = '2100-12'
 
+export const INVALID_DATE = 'Informe uma data válida.'
+
 const pad = (value: number) => String(value).padStart(2, '0')
 
 // The machine's own day: toISOString() would give the UTC one, which in Brazil is already
