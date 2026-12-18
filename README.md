@@ -47,7 +47,7 @@ Se a porta 5432 estiver ocupada, copie `.env.example` para `.env` e altere `POST
 ## O que já funciona
 
 - **Categorias** (`/categorias`): toda conta nova começa com nove categorias, de entrada e de saída. Você cria categorias, edita nome e cor, arquiva e restaura. Elas nunca são excluídas, para que os lançamentos antigos mantenham a sua. O tipo não muda depois de criada, e o nome é único por tipo, mesmo entre as arquivadas.
-- **Lançamentos** (`/lancamentos`): a lista mostra um mês por vez, pelo vencimento, com botões para o mês anterior e o próximo; o mês escolhido fica na URL. Você registra uma entrada ou uma saída com descrição, valor (como `1.234,56`), vencimento e categoria, e pode marcá-la como já recebida ou paga. Na lista, "Marcar como pago" ou "Marcar como recebido" quita o lançamento com a data de hoje e "Desfazer" volta a pendente. Cada lançamento pode ser editado e excluído, com confirmação.
+- **Lançamentos** (`/lancamentos`): a lista mostra um mês por vez, pelo vencimento, com botões para o mês anterior e o próximo; o mês escolhido fica na URL. Você registra uma entrada ou uma saída com descrição, valor (como `1.234,56`), vencimento e categoria, e pode marcá-la como já recebida ou paga. Na lista, "Marcar como pago" ou "Marcar como recebido" pede a data, já preenchida com a de hoje, e quita o lançamento; "Desfazer" volta a pendente. Cada lançamento pode ser editado e excluído, com confirmação.
 - Cada pessoa vê apenas os próprios dados.
 
 ## Testes

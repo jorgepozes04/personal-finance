@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Category } from '../../api/categories'
 import type { Transaction } from '../../api/transactions'
@@ -6,12 +6,12 @@ import {
   bodiesOf,
   countOf,
   deferred,
-  json,
   networkFailure,
   queryClient,
   renderLoggedIn,
   routes,
   status,
+  type UserEvents,
 } from '../../test/renderApp'
 
 const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
@@ -245,11 +245,19 @@ describe('settling', () => {
     }
   }
 
+  const openSettlement = async (user: UserEvents) =>
+    user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+
+  async function settleRent(user: UserEvents) {
+    await openSettlement(user)
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+  }
+
   it('settles an expense with the local day and offers to undo it', async () => {
     const user = await openList()
     settlesRent()
 
-    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    await settleRent(user)
 
     expect(await within(row('Aluguel')).findByText('Pago em 17/12/2026')).toBeInTheDocument()
     expect(bodiesOf(SETTLE)).toEqual([{ settledOn: '2026-12-17' }])
@@ -261,6 +269,8 @@ describe('settling', () => {
     routes['PUT /api/transactions/t2/settlement'] = () => Response.json({})
 
     await user.click(await screen.findByRole('button', { name: 'Marcar como recebido Salário de dezembro' }))
+    expect(screen.getByLabelText('Data do recebimento')).toHaveValue('2026-12-17')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     await waitFor(() => expect(bodiesOf('PUT /api/transactions/t2/settlement')).toEqual([{ settledOn: '2026-12-17' }]))
   })
@@ -278,14 +288,16 @@ describe('settling', () => {
     expect(screen.getByRole('button', { name: 'Marcar como recebido Salário de dezembro' })).toBeInTheDocument()
   })
 
-  it('disables the button while the request runs', async () => {
+  it('disables the buttons while the request runs', async () => {
     const user = await openList()
     const request = deferred()
     routes[SETTLE] = () => request.promise
 
-    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    await settleRent(user)
 
     expect(screen.getByRole('button', { name: 'Marcar como pago Aluguel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
     serves(DECEMBER, [{ ...rent, status: 'SETTLED', settledOn: '2026-12-17' }, pay])
     request.resolve(Response.json({}))
     await within(row('Aluguel')).findByText('Pago em 17/12/2026')
@@ -304,7 +316,7 @@ describe('settling', () => {
       return Response.json({})
     }
 
-    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    await settleRent(user)
     const undo = await screen.findByRole('button', { name: 'Desfazer Aluguel' })
     await waitFor(() => expect(undo).toHaveFocus())
     await user.click(undo)
@@ -313,19 +325,101 @@ describe('settling', () => {
     await waitFor(() => expect(settle).toHaveFocus())
   })
 
-  it('shows the failure and leaves the row unchanged', async () => {
+  it('asks for the date before settling, starting from today', async () => {
     const user = await openList()
-    routes[SETTLE] = json(400, {
-      status: 400,
-      title: 'Bad Request',
-      errors: { settledOn: 'A data não pode estar no futuro.' },
-    })
 
-    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    await openSettlement(user)
 
-    expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent('A data não pode estar no futuro.')
+    const date = screen.getByLabelText('Data do pagamento')
+    expect(date).toHaveValue('2026-12-17')
+    expect(date).toHaveFocus()
+    expect(countOf(SETTLE)).toBe(0)
+  })
+
+  it('settles with the chosen date', async () => {
+    const user = await openList()
+    routes[SETTLE] = () => {
+      serves(DECEMBER, [{ ...rent, status: 'SETTLED', settledOn: '2026-12-14' }, pay])
+      return Response.json({})
+    }
+    await openSettlement(user)
+
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '2026-12-14' } })
+    await user.keyboard('{Enter}')
+
+    expect(await within(row('Aluguel')).findByText('Pago em 14/12/2026')).toBeInTheDocument()
+    expect(bodiesOf(SETTLE)).toEqual([{ settledOn: '2026-12-14' }])
+    expect(screen.queryByLabelText('Data do pagamento')).not.toBeInTheDocument()
+  })
+
+  it('refuses an empty date without calling the API', async () => {
+    const user = await openList()
+    await openSettlement(user)
+
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '' } })
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    const date = screen.getByLabelText('Data do pagamento')
+    expect(date).toHaveAccessibleDescription('Informe uma data válida.')
+    expect(date).toHaveFocus()
+    expect(countOf(SETTLE)).toBe(0)
+  })
+
+  it('cancels without settling and gives the focus back', async () => {
+    const user = await openList()
+    await openSettlement(user)
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByLabelText('Data do pagamento')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Marcar como pago Aluguel' })).toHaveFocus()
+    expect(countOf(SETTLE)).toBe(0)
+  })
+
+  it('shows a refused date beside the field and leaves the row pending', async () => {
+    const user = await openList()
+    routes[SETTLE] = async () => {
+      await blurWhileDisabled()
+      return Response.json(
+        { status: 400, title: 'Bad Request', errors: { settledOn: 'A data não pode estar no futuro.' } },
+        { status: 400 },
+      )
+    }
+
+    await settleRent(user)
+
+    const date = screen.getByLabelText('Data do pagamento')
+    await waitFor(() => expect(date).toHaveAccessibleDescription('A data não pode estar no futuro.'))
+    expect(date).toHaveFocus()
     expect(within(row('Aluguel')).getByText('Pendente')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Marcar como pago Aluguel' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled()
+  })
+
+  it('keeps the chosen date and the focus when the request fails, and forgets the error on cancel', async () => {
+    const user = await openList()
+    routes[SETTLE] = async () => {
+      await blurWhileDisabled()
+      return new Response(null, { status: 502 })
+    }
+    await openSettlement(user)
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '2026-12-14' } })
+
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar' })).toHaveFocus())
+    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('2026-12-14')
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows a failure to undo', async () => {
+    const user = await openList()
+    routes['DELETE /api/transactions/t2/settlement'] = status(502)
+
+    await user.click(await screen.findByRole('button', { name: 'Desfazer Salário de dezembro' }))
+
+    expect(await within(row('Salário de dezembro')).findByRole('alert')).toBeInTheDocument()
   })
 
   it('warns when the list cannot be refreshed after settling, and trying again shows it as paid', async () => {
@@ -336,7 +430,7 @@ describe('settling', () => {
       return Response.json({ ...rent, status: 'SETTLED', settledOn: '2026-12-17' })
     }
 
-    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    await settleRent(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(OUTDATED)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Marcar como pago Aluguel' })).toHaveFocus())
@@ -355,7 +449,7 @@ describe('settling', () => {
       return Response.json({ detail: 'Lançamento não encontrado.' }, { status: 404 })
     }
 
-    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    await settleRent(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Lançamento não encontrado.')
     await waitFor(() => expect(screen.queryByText('Aluguel')).not.toBeInTheDocument())
