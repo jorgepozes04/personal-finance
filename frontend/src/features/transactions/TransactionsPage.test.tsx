@@ -82,7 +82,7 @@ describe('transaction list', () => {
     const user = await renderLoggedIn()
 
     const links = within(screen.getByRole('navigation', { name: 'Principal' })).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Início', 'Lançamentos', 'Categorias'])
+    expect(links.map((link) => link.textContent)).toEqual(['Início', 'Lançamentos', 'Fixos', 'Categorias'])
     await user.click(links[1])
 
     expect(await screen.findByRole('heading', { name: 'dezembro de 2026' })).toBeInTheDocument()

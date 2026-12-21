@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addMonths, currentMonth, formatDate, formatMonth, isMonth, today } from './dates'
+import { addMonths, currentMonth, formatDate, formatMonth, formatPeriod, isMonth, today } from './dates'
 
 describe('the local day', () => {
   beforeEach(() => {
@@ -61,5 +61,10 @@ describe('formatting', () => {
   it('writes dates and months in Portuguese', () => {
     expect(formatDate('2026-12-05')).toBe('05/12/2026')
     expect(formatMonth('2026-12')).toBe('dezembro de 2026')
+  })
+
+  it('writes a period with or without an end', () => {
+    expect(formatPeriod('2026-12-21', null)).toBe('Desde 21/12/2026')
+    expect(formatPeriod('2026-12-21', '2027-06-30')).toBe('De 21/12/2026 a 30/06/2027')
   })
 })

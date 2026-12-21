@@ -34,6 +34,10 @@ export function formatDate(date: string): string {
   return `${day}/${month}/${year}`
 }
 
+export function formatPeriod(start: string, end: string | null): string {
+  return end ? `De ${formatDate(start)} a ${formatDate(end)}` : `Desde ${formatDate(start)}`
+}
+
 export function formatMonth(month: string): string {
   const [year, number] = month.split('-').map(Number)
   return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(

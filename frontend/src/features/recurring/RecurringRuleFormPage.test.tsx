@@ -1,0 +1,421 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Category } from '../../api/categories'
+import type { RecurringRule } from '../../api/recurringRules'
+import {
+  bodiesOf,
+  countOf,
+  deferred,
+  json,
+  networkFailure,
+  queryClient,
+  renderLoggedIn,
+  routes,
+  status,
+  type UserEvents,
+} from '../../test/renderApp'
+
+const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
+const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false }
+const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true }
+
+const rent: RecurringRule = {
+  id: 'r1',
+  description: 'Aluguel',
+  amount: '1500.00',
+  dayOfMonth: 5,
+  startsOn: '2026-01-10',
+  endsOn: '2027-06-30',
+  category: housing,
+}
+
+const CATEGORIES = 'GET /api/categories'
+const LIST = 'GET /api/recurring-rules'
+const CREATE = 'POST /api/recurring-rules'
+const ONE = 'GET /api/recurring-rules/r1'
+const SAVE = 'PUT /api/recurring-rules/r1'
+const DELETE = 'DELETE /api/recurring-rules/r1'
+
+const INVALID_AMOUNT = 'Informe um valor válido, como 1.234,56.'
+const INVALID_DAY = 'Informe um dia de 1 a 31.'
+const INVALID_DATE = 'Informe uma data válida.'
+const NOT_FOUND = 'Lançamento fixo não encontrado.'
+const QUESTION =
+  'Excluir este fixo? Os lançamentos pendentes e pulados deste mês em diante também serão excluídos.'
+
+const location = () => screen.getByTestId('location').textContent
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label)
+const save = (user: UserEvents) => user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+async function openNew() {
+  const user = await renderLoggedIn('/fixos/novo')
+  await screen.findByRole('heading', { name: 'Novo fixo' })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled())
+  return user
+}
+
+async function openEdit(rule: RecurringRule = rent) {
+  routes[ONE] = () => Response.json(rule)
+  const user = await renderLoggedIn('/fixos/r1')
+  await screen.findByRole('heading', { name: 'Editar fixo' })
+  await screen.findByLabelText('Categoria')
+  return user
+}
+
+async function fill(user: UserEvents, { amount = '1.500,00', day = '5' } = {}) {
+  await user.type(field('Descrição'), 'Aluguel')
+  await user.type(field('Valor'), amount)
+  await user.type(field('Dia do vencimento'), day)
+  await user.selectOptions(field('Categoria'), 'Moradia')
+}
+
+// What a browser reports for a date with only some of its parts typed: no value, and bad input.
+function halfType(input: HTMLInputElement) {
+  fireEvent.change(input, { target: { value: '' } })
+  Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } })
+}
+
+// Real browsers drop the focus from a button that becomes disabled, jsdom does not. The wait
+// lets the disabled button be rendered first.
+async function blurWhileDisabled() {
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 21, 12))
+  routes[CATEGORIES] = () => Response.json([salary, housing, gifts])
+  routes[LIST] = () => Response.json([])
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('creating a recurring rule', () => {
+  it('starts today, without an end, and explains short months', async () => {
+    await openNew()
+
+    expect(field('Tipo')).toHaveValue('EXPENSE')
+    expect(field('Início')).toHaveValue('2026-12-21')
+    expect(field('Fim (opcional)')).toHaveValue('')
+    expect(field('Dia do vencimento')).toHaveAccessibleDescription('Em meses mais curtos, vale o último dia.')
+    expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
+  })
+
+  it('sends the amount as a string and the day as a number, omits an empty end, and returns to the list', async () => {
+    routes[CREATE] = () => Response.json(rent, { status: 201 })
+    const user = await openNew()
+    await fill(user)
+
+    await save(user)
+
+    await waitFor(() => expect(location()).toBe('/fixos'))
+    expect(bodiesOf(CREATE)).toEqual([
+      { description: 'Aluguel', amount: '1500.00', dayOfMonth: 5, categoryId: 'c2', startsOn: '2026-12-21' },
+    ])
+    expect(bodiesOf(CREATE)[0]).not.toHaveProperty('endsOn')
+  })
+
+  it('sends the end when it is filled', async () => {
+    routes[CREATE] = () => Response.json(rent, { status: 201 })
+    const user = await openNew()
+    await fill(user, { day: '31' })
+    await user.type(field('Fim (opcional)'), '2027-06-30')
+
+    await save(user)
+
+    await waitFor(() => expect(bodiesOf(CREATE)).toHaveLength(1))
+    expect(bodiesOf(CREATE)[0]).toMatchObject({ dayOfMonth: 31, endsOn: '2027-06-30' })
+  })
+
+  it('offers only the active categories of the type, and clears the chosen one when it changes', async () => {
+    const user = await openNew()
+    await user.selectOptions(field('Categoria'), 'Moradia')
+
+    await user.selectOptions(field('Tipo'), 'Entrada')
+
+    const options = within(field('Categoria')).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual(['Escolha uma categoria', 'Salário'])
+    expect(field('Categoria')).toHaveValue('')
+  })
+
+  it('refuses an invalid amount without sending anything', async () => {
+    const user = await openNew()
+    await fill(user, { amount: '12,345' })
+
+    await save(user)
+
+    expect(field('Valor')).toHaveAccessibleDescription(`Por exemplo, 1.234,56 ${INVALID_AMOUNT}`)
+    expect(field('Valor')).toHaveFocus()
+    expect(countOf(CREATE)).toBe(0)
+    await user.type(field('Valor'), '0')
+    expect(screen.queryByText(INVALID_AMOUNT)).not.toBeInTheDocument()
+  })
+
+  it.each(['0', '32', '5,5', '5.0', '-5', '1e1', 'cinco', ' '])('refuses the day "%s" without sending anything', async (day) => {
+    const user = await openNew()
+    await fill(user, { day })
+
+    await save(user)
+
+    expect(field('Dia do vencimento')).toHaveAccessibleDescription(
+      `Em meses mais curtos, vale o último dia. ${INVALID_DAY}`,
+    )
+    expect(field('Dia do vencimento')).toHaveFocus()
+    expect(countOf(CREATE)).toBe(0)
+  })
+
+  it('refuses a half-typed end instead of saving a rule without an end', async () => {
+    const user = await openNew()
+    await fill(user)
+    halfType(field('Fim (opcional)'))
+
+    await save(user)
+
+    expect(field('Fim (opcional)')).toHaveAccessibleDescription(INVALID_DATE)
+    expect(field('Fim (opcional)')).toHaveFocus()
+    expect(countOf(CREATE)).toBe(0)
+  })
+
+  it('refuses an empty start without sending anything', async () => {
+    const user = await openNew()
+    await fill(user)
+    await user.clear(field('Início'))
+
+    await save(user)
+
+    expect(field('Início')).toHaveAccessibleDescription(INVALID_DATE)
+    expect(field('Início')).toHaveFocus()
+    expect(countOf(CREATE)).toBe(0)
+  })
+
+  it('shows every invalid field at once and focuses the first', async () => {
+    const user = await openNew()
+    await user.clear(field('Início'))
+    halfType(field('Fim (opcional)'))
+
+    await save(user)
+
+    expect(screen.getByText(INVALID_AMOUNT)).toBeInTheDocument()
+    expect(screen.getByText(INVALID_DAY)).toBeInTheDocument()
+    expect(screen.getAllByText(INVALID_DATE)).toHaveLength(2)
+    expect(field('Valor')).toHaveFocus()
+  })
+
+  it('shows the field errors from the API and focuses the first', async () => {
+    routes[CREATE] = async () => {
+      await blurWhileDisabled()
+      return Response.json(
+        {
+          detail: 'Dados inválidos.',
+          errors: {
+            dayOfMonth: 'Dia recusado.',
+            categoryId: 'Escolha uma categoria.',
+            startsOn: 'Início recusado.',
+            endsOn: 'O fim não pode ser antes do início.',
+          },
+        },
+        { status: 400 },
+      )
+    }
+    const user = await openNew()
+    await fill(user)
+
+    await save(user)
+
+    await waitFor(() => expect(field('Dia do vencimento')).toHaveFocus())
+    expect(field('Dia do vencimento')).toHaveAccessibleDescription(/Dia recusado\.$/)
+    expect(field('Categoria')).toHaveAccessibleDescription('Escolha uma categoria.')
+    expect(field('Início')).toHaveAccessibleDescription('Início recusado.')
+    expect(field('Fim (opcional)')).toHaveAccessibleDescription('O fim não pode ser antes do início.')
+    expect(screen.queryByText('Dados inválidos.')).not.toBeInTheDocument()
+  })
+
+  it('replaces the errors of the API with its own when the next attempt is not sent', async () => {
+    routes[CREATE] = json(400, { errors: { description: 'Informe uma descrição.' } })
+    const user = await openNew()
+    await fill(user)
+    await save(user)
+    await screen.findByText('Informe uma descrição.')
+
+    await user.clear(field('Valor'))
+    await save(user)
+
+    expect(field('Valor')).toHaveFocus()
+    expect(screen.queryByText('Informe uma descrição.')).not.toBeInTheDocument()
+    expect(countOf(CREATE)).toBe(1)
+  })
+
+  it('shows a failure and gives the focus back to the button', async () => {
+    routes[CREATE] = async () => {
+      await blurWhileDisabled()
+      return new Response(null, { status: 502 })
+    }
+    const user = await openNew()
+    await fill(user)
+
+    await save(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar' })).toHaveFocus())
+    expect(field('Descrição')).toHaveValue('Aluguel')
+  })
+
+  it('disables saving while the request runs', async () => {
+    const request = deferred()
+    routes[CREATE] = () => request.promise
+    const user = await openNew()
+    await fill(user)
+
+    await save(user)
+
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+    request.resolve(Response.json(rent, { status: 201 }))
+    await waitFor(() => expect(location()).toBe('/fixos'))
+  })
+})
+
+describe('editing a recurring rule', () => {
+  it('loads the values and says what the change reaches', async () => {
+    await openEdit()
+
+    expect(field('Tipo')).toHaveValue('EXPENSE')
+    expect(field('Descrição')).toHaveValue('Aluguel')
+    expect(field('Valor')).toHaveValue('1500,00')
+    expect(field('Dia do vencimento')).toHaveValue('5')
+    expect(field('Categoria')).toHaveValue('c2')
+    expect(field('Início')).toHaveValue('2026-01-10')
+    expect(field('Fim (opcional)')).toHaveValue('2027-06-30')
+    expect(
+      screen.getByText(
+        'A mudança vale para os lançamentos pendentes deste mês em diante, menos os que você ajustou.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the archived category the rule already uses', async () => {
+    await openEdit({ ...rent, category: gifts })
+
+    expect(field('Categoria')).toHaveValue('c4')
+    expect(screen.getByRole('option', { name: 'Presentes (arquivada)' })).toBeInTheDocument()
+  })
+
+  it('removes the end when it is cleared, and returns to the list', async () => {
+    routes[SAVE] = () => Response.json({ ...rent, endsOn: null })
+    const user = await openEdit()
+    await user.clear(field('Fim (opcional)'))
+    await user.clear(field('Dia do vencimento'))
+    await user.type(field('Dia do vencimento'), '10')
+
+    await save(user)
+
+    await waitFor(() => expect(location()).toBe('/fixos'))
+    expect(bodiesOf(SAVE)).toEqual([
+      { description: 'Aluguel', amount: '1500.00', dayOfMonth: 10, categoryId: 'c2', startsOn: '2026-01-10' },
+    ])
+  })
+
+  it('refreshes rules and transactions after saving', async () => {
+    routes[SAVE] = () => Response.json(rent)
+    const user = await openEdit()
+    // A list left in the cache by another screen.
+    queryClient.setQueryData(['recurring-rules'], [])
+    queryClient.setQueryData(['transactions', '2026-12'], [])
+    queryClient.setQueryData(['transaction', 't1'], {})
+    routes[LIST] = () => deferred().promise
+
+    await save(user)
+
+    await waitFor(() => expect(location()).toBe('/fixos'))
+    expect(countOf(ONE)).toBe(2)
+    expect(queryClient.getQueryState(['recurring-rules'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['transactions', '2026-12'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['transaction', 't1'])?.isInvalidated).toBe(true)
+  })
+
+  it('opens with the current values after the rule changed elsewhere', async () => {
+    routes[LIST] = () => Response.json([rent])
+    const user = await openEdit()
+    await user.click(screen.getByRole('link', { name: 'Voltar aos fixos' }))
+    const link = await screen.findByRole('link', { name: 'Aluguel' })
+    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00' })
+
+    await user.click(link)
+
+    expect(await screen.findByLabelText('Valor')).toHaveValue('1750,00')
+  })
+
+  it('keeps what was typed when a background refresh fails', async () => {
+    const user = await openEdit()
+    await user.type(field('Descrição'), ' novo')
+    routes[ONE] = status(502)
+
+    await queryClient.refetchQueries({ queryKey: ['recurring-rule'] })
+    await waitFor(() => expect(queryClient.getQueryState(['recurring-rule', 'r1'])?.status).toBe('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(field('Descrição')).toHaveValue('Aluguel novo')
+  })
+
+  it('shows the API message when the rule disappeared before saving', async () => {
+    routes[SAVE] = () => {
+      routes[ONE] = json(404, { detail: NOT_FOUND })
+      return Response.json({ detail: NOT_FOUND }, { status: 404 })
+    }
+    const user = await openEdit()
+
+    await save(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_FOUND)
+    expect(field('Descrição')).toHaveValue('Aluguel')
+    expect(screen.getByRole('link', { name: 'Voltar aos fixos' })).toBeInTheDocument()
+  })
+
+  it('asks before deleting, and cancelling deletes nothing', async () => {
+    const user = await openEdit()
+
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
+    expect(screen.getByText(QUESTION)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByText(QUESTION)).not.toBeInTheDocument()
+    expect(countOf(DELETE)).toBe(0)
+  })
+
+  it('deletes after confirmation, returns to the list and refreshes the transactions', async () => {
+    routes[DELETE] = () => {
+      routes[ONE] = json(404, { detail: NOT_FOUND })
+      return new Response(null, { status: 204 })
+    }
+    const user = await openEdit()
+    queryClient.setQueryData(['transactions', '2026-12'], [])
+
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar exclusão' }))
+
+    await waitFor(() => expect(location()).toBe('/fixos'))
+    expect(countOf(DELETE)).toBe(1)
+    expect(queryClient.getQueryState(['transactions', '2026-12'])?.isInvalidated).toBe(true)
+  })
+
+  it('says when the rule does not exist, with a way back', async () => {
+    routes['GET /api/recurring-rules/r9'] = json(404, { detail: NOT_FOUND })
+    await renderLoggedIn('/fixos/r9')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_FOUND)
+    expect(screen.getByRole('link', { name: 'Voltar aos fixos' })).toHaveAttribute('href', '/fixos')
+  })
+
+  it('offers to try again when loading fails', async () => {
+    routes[ONE] = networkFailure
+    const user = await renderLoggedIn('/fixos/r1')
+
+    expect(await screen.findByText('Não foi possível carregar o lançamento fixo.')).toBeInTheDocument()
+    routes[ONE] = () => Response.json(rent)
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(await screen.findByLabelText('Descrição')).toHaveValue('Aluguel')
+  })
+})

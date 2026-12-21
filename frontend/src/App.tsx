@@ -6,6 +6,8 @@ import { RequireAuth } from './features/auth/RequireAuth'
 import { ErrorBoundary } from './features/errors/ErrorBoundary'
 import { NotFoundPage } from './features/errors/NotFoundPage'
 import { CategoriesPage } from './features/categories/CategoriesPage'
+import { RecurringRuleFormPage } from './features/recurring/RecurringRuleFormPage'
+import { RecurringRulesPage } from './features/recurring/RecurringRulesPage'
 import { TransactionFormPage } from './features/transactions/TransactionFormPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 import { HomePage } from './features/home/HomePage'
@@ -25,6 +27,9 @@ export default function App() {
             <Route path="/lancamentos" element={<TransactionsPage />} />
             <Route path="/lancamentos/novo" element={<TransactionFormPage />} />
             <Route path="/lancamentos/:id" element={<TransactionFormPage />} />
+            <Route path="/fixos" element={<RecurringRulesPage />} />
+            <Route path="/fixos/novo" element={<RecurringRuleFormPage />} />
+            <Route path="/fixos/:id" element={<RecurringRuleFormPage />} />
             <Route path="/categorias" element={<CategoriesPage />} />
           </Route>
         </Route>

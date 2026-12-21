@@ -3,8 +3,8 @@ import { fetchCategories, type Category } from '../../api/categories'
 
 export const CATEGORIES_KEY = ['categories']
 
-// Transactions carry their category, so they are stale whenever a category changes.
-const STALE_AFTER_CHANGE = [CATEGORIES_KEY, ['transactions'], ['transaction']]
+// Transactions and recurring rules carry their category, so they are stale whenever a category changes.
+const STALE_AFTER_CHANGE = [CATEGORIES_KEY, ['transactions'], ['transaction'], ['recurring-rules'], ['recurring-rule']]
 
 export function useCategories() {
   // The screen offers its own "Tentar novamente".

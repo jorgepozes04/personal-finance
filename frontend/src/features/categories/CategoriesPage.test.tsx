@@ -336,10 +336,12 @@ describe('archiving and restoring', () => {
   })
 })
 
-it('invalidates transactions after a category changes', async () => {
+it('invalidates transactions and recurring rules after a category changes', async () => {
   const user = await openPage()
   queryClient.setQueryData(['transactions', '2026-12'], [])
   queryClient.setQueryData(['transaction', 't1'], {})
+  queryClient.setQueryData(['recurring-rules'], [])
+  queryClient.setQueryData(['recurring-rule', 'r1'], {})
   routes['PUT /api/categories/c2'] = ok({ ...housing, archived: true })
 
   await user.click(screen.getByRole('button', { name: 'Arquivar Moradia' }))
@@ -347,5 +349,7 @@ it('invalidates transactions after a category changes', async () => {
   await waitFor(() => {
     expect(queryClient.getQueryState(['transactions', '2026-12'])?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(['transaction', 't1'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['recurring-rules'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['recurring-rule', 'r1'])?.isInvalidated).toBe(true)
   })
 })
