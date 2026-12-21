@@ -10,14 +10,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.personalfinance.ApiClient;
 
 /** Helpers shared by the recurring rule integration tests. */
-final class RecurrenceTestSupport {
+public final class RecurrenceTestSupport {
 
-    static final String RULES = "/api/recurring-rules";
+    public static final String RULES = "/api/recurring-rules";
 
     private RecurrenceTestSupport() {
     }
 
-    static String body(String description, String amount, int dayOfMonth, String categoryId, String startsOn,
+    public static String body(String description, String amount, int dayOfMonth, String categoryId, String startsOn,
             String endsOn) {
         return "{\"description\":" + JSON.writeValueAsString(description) + ",\"amount\":\"" + amount
                 + "\",\"dayOfMonth\":" + dayOfMonth + ",\"categoryId\":\"" + categoryId + "\",\"startsOn\":\"" + startsOn
@@ -25,7 +25,7 @@ final class RecurrenceTestSupport {
     }
 
     /** Creates a rule and returns its id. */
-    static UUID create(ApiClient client, String description, int dayOfMonth, String categoryId, String startsOn,
+    public static UUID create(ApiClient client, String description, int dayOfMonth, String categoryId, String startsOn,
             String endsOn) throws Exception {
         var response = client.postJson(RULES, body(description, "10", dayOfMonth, categoryId, startsOn, endsOn));
         if (response.statusCode() != 201) {
@@ -35,12 +35,12 @@ final class RecurrenceTestSupport {
     }
 
     /** The due dates of the rule's occurrences, as text and in order. */
-    static List<String> dueDates(JdbcTemplate jdbcTemplate, UUID ruleId) {
+    public static List<String> dueDates(JdbcTemplate jdbcTemplate, UUID ruleId) {
         return jdbcTemplate.queryForList("SELECT due_on::text FROM transactions WHERE rule_id = ? ORDER BY due_on",
                 String.class, ruleId);
     }
 
-    static UUID userId(ApiClient client) throws Exception {
+    public static UUID userId(ApiClient client) throws Exception {
         return UUID.fromString(JSON.readTree(client.get("/api/auth/me").body()).get("id").asString());
     }
 }

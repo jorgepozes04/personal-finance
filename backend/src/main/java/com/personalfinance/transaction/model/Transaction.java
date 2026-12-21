@@ -68,6 +68,10 @@ public class Transaction {
     @Column(name = "reference_month", updatable = false)
     private LocalDate referenceMonth;
 
+    /** Set when a person changes an occurrence, so editing its rule leaves it alone. */
+    @Column(nullable = false)
+    private boolean adjusted;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
@@ -93,11 +97,17 @@ public class Transaction {
         return transaction;
     }
 
+    /** Marks an occurrence as adjusted when any of the four values changes. */
     public void update(Category category, String description, BigDecimal amount, LocalDate dueOn) {
+        var newAmount = amount.setScale(2);
+        if (ruleId != null && (!this.category.getId().equals(category.getId()) || !this.description.equals(description)
+                || this.amount.compareTo(newAmount) != 0 || !this.dueOn.equals(dueOn))) {
+            adjusted = true;
+        }
         this.category = category;
         this.type = category.getType();
         this.description = description;
-        this.amount = amount.setScale(2);
+        this.amount = newAmount;
         this.dueOn = dueOn;
     }
 
@@ -109,6 +119,11 @@ public class Transaction {
     public void unsettle() {
         this.settledOn = null;
         this.status = TransactionStatus.PENDING;
+    }
+
+    public void skip() {
+        this.settledOn = null;
+        this.status = TransactionStatus.SKIPPED;
     }
 
     public UUID getId() {
@@ -141,6 +156,10 @@ public class Transaction {
 
     public UUID getRuleId() {
         return ruleId;
+    }
+
+    public boolean isAdjusted() {
+        return adjusted;
     }
 
     public YearMonth getReferenceMonth() {

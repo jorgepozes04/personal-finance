@@ -11,11 +11,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.personalfinance.category.service.CategoryService;
+import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
 import com.personalfinance.transaction.dto.CreateTransactionRequest;
 import com.personalfinance.transaction.dto.UpdateTransactionRequest;
 import com.personalfinance.transaction.model.Transaction;
+import com.personalfinance.transaction.model.TransactionStatus;
 import com.personalfinance.transaction.repository.TransactionRepository;
 import com.personalfinance.transaction.validation.TransactionMessages;
 
@@ -61,12 +63,19 @@ public class TransactionService {
 
     @Transactional
     public void delete(UUID userId, UUID id) {
-        transactions.delete(findForUpdate(userId, id));
+        var transaction = findForUpdate(userId, id);
+        if (transaction.getRuleId() != null) {
+            throw new ConflictException(TransactionMessages.FROM_RULE);
+        }
+        transactions.delete(transaction);
     }
 
     @Transactional
     public Transaction settle(UUID userId, UUID id, LocalDate date) {
         var transaction = findForUpdate(userId, id);
+        if (transaction.getStatus() == TransactionStatus.SKIPPED) {
+            throw new ConflictException(TransactionMessages.SKIPPED);
+        }
         requireNotFuture(date);
         transaction.settle(date);
         return transactions.saveAndFlush(transaction);
@@ -75,7 +84,31 @@ public class TransactionService {
     @Transactional
     public Transaction unsettle(UUID userId, UUID id) {
         var transaction = findForUpdate(userId, id);
-        transaction.unsettle();
+        if (transaction.getStatus() == TransactionStatus.SETTLED) {
+            transaction.unsettle();
+        }
+        return transactions.saveAndFlush(transaction);
+    }
+
+    @Transactional
+    public Transaction skip(UUID userId, UUID id) {
+        var transaction = findForUpdate(userId, id);
+        if (transaction.getRuleId() == null) {
+            throw new ConflictException(TransactionMessages.NOT_FROM_RULE);
+        }
+        if (transaction.getStatus() == TransactionStatus.SETTLED) {
+            throw new ConflictException(TransactionMessages.SETTLED);
+        }
+        transaction.skip();
+        return transactions.saveAndFlush(transaction);
+    }
+
+    @Transactional
+    public Transaction unskip(UUID userId, UUID id) {
+        var transaction = findForUpdate(userId, id);
+        if (transaction.getStatus() == TransactionStatus.SKIPPED) {
+            transaction.unsettle();
+        }
         return transactions.saveAndFlush(transaction);
     }
 

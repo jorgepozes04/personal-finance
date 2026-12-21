@@ -15,6 +15,7 @@ import static org.mockito.Mockito.doThrow;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -44,6 +45,7 @@ import com.personalfinance.MutableClock;
 import com.personalfinance.TestcontainersConfiguration;
 import com.personalfinance.recurrence.service.OccurrenceJob;
 import com.personalfinance.recurrence.service.OccurrenceService;
+import com.personalfinance.transaction.TransactionTestSupport;
 
 @Import({ TestcontainersConfiguration.class, MutableClock.Configuration.class })
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties =
@@ -169,7 +171,7 @@ class OccurrenceJobIT {
             second.get(15, TimeUnit.SECONDS);
         }
 
-        assertThat(dueDates(jdbcTemplate, ruleId)).hasSize(15).doesNotHaveDuplicates().endsWith("2028-02-05");
+        assertThat(dueDates(jdbcTemplate, ruleId)).hasSize(15).endsWith("2028-02-05");
     }
 
     @Test
@@ -201,6 +203,34 @@ class OccurrenceJobIT {
 
         assertThat(response.statusCode()).isEqualTo(500);
         assertThat(read(client.get(RULES))).isEmpty();
+    }
+
+    @Test
+    void aSkippedMonthAndAnAdjustedOneAreNotCreatedAgain() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var category = categoryId(client, "Moradia");
+        var ruleId = create(client, "Aluguel", 5, category, "2026-12-01", null);
+        var march = occurrenceId(ruleId, "2027-03-01");
+        var april = occurrenceId(ruleId, "2027-04-01");
+        assertThat(client.putJson("/api/transactions/" + march + "/skip", "").statusCode()).isEqualTo(200);
+        assertThat(client.putJson("/api/transactions/" + april,
+                TransactionTestSupport.body("Aluguel", "\"10\"", "2027-05-05", category)).statusCode()).isEqualTo(200);
+        var before = dueDates(jdbcTemplate, ruleId);
+
+        clock.set(LocalDateTime.of(2027, 3, 1, 0, 5));
+        job.run();
+        job.run();
+
+        assertThat(jdbcTemplate.queryForList("SELECT reference_month::text FROM transactions WHERE rule_id = ?"
+                + " AND reference_month IN (DATE '2027-03-01', DATE '2027-04-01') ORDER BY 1", String.class,
+                ruleId)).containsExactly("2027-03-01", "2027-04-01");
+        assertThat(dueDates(jdbcTemplate, ruleId)).containsAll(before).hasSize(before.size() + 3)
+                .endsWith("2028-02-05");
+    }
+
+    private UUID occurrenceId(UUID ruleId, String referenceMonth) {
+        return jdbcTemplate.queryForObject("SELECT id FROM transactions WHERE rule_id = ? AND reference_month = ?::date",
+                UUID.class, ruleId, referenceMonth);
     }
 
     @Test

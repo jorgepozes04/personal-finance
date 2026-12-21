@@ -405,6 +405,58 @@
         },
         "tags" : [ "transaction-controller" ]
       }
+    },
+    "/api/transactions/{id}/skip" : {
+      "delete" : {
+        "operationId" : "reactivateTransaction",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transaction-controller" ]
+      },
+      "put" : {
+        "operationId" : "skipTransaction",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transaction-controller" ]
+      }
     }
   },
   "components" : {
@@ -606,7 +658,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "PENDING", "SETTLED" ]
+            "enum" : [ "PENDING", "SETTLED", "SKIPPED" ]
           }
         },
         "required" : [ "amount", "category", "description", "dueOn", "id", "ruleId", "settledOn", "status" ]

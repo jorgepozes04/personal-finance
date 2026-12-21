@@ -78,9 +78,22 @@ public class TransactionController {
         return TransactionResponse.from(service.settle(user.id(), id, request.settledOn()));
     }
 
-    /** Also answers 200 when the transaction is already pending. */
+    /** Changes nothing unless the transaction is settled, so a skipped one stays skipped. */
     @DeleteMapping("/{id}/settlement")
     public TransactionResponse unsettleTransaction(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
         return TransactionResponse.from(service.unsettle(user.id(), id));
+    }
+
+    /** Also answers 200 when the occurrence is already skipped. */
+    @PutMapping("/{id}/skip")
+    public TransactionResponse skipTransaction(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+        return TransactionResponse.from(service.skip(user.id(), id));
+    }
+
+    /** Changes nothing unless the transaction is skipped. */
+    @DeleteMapping("/{id}/skip")
+    public TransactionResponse reactivateTransaction(@AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID id) {
+        return TransactionResponse.from(service.unskip(user.id(), id));
     }
 }
