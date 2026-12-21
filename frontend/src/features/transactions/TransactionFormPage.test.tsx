@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Category } from '../../api/categories'
 import type { Transaction } from '../../api/transactions'
@@ -103,7 +103,7 @@ describe('creating a transaction', () => {
     const user = await openNew()
     await fill(user, 'Mercado do mês', '1.234,56')
     await user.clear(screen.getByLabelText('Vencimento'))
-    await user.type(screen.getByLabelText('Vencimento'), '2027-01-15')
+    await user.type(screen.getByLabelText('Vencimento'), '15/01/2027')
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Mercado')
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -119,7 +119,7 @@ describe('creating a transaction', () => {
   it('defaults the due date to today', async () => {
     await openNew()
 
-    expect(screen.getByLabelText('Vencimento')).toHaveValue('2026-12-17')
+    expect(screen.getByLabelText('Vencimento')).toHaveValue('17/12/2026')
   })
 
   it('also sends the settlement date when it was already paid, defaulting to today', async () => {
@@ -130,7 +130,7 @@ describe('creating a transaction', () => {
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
 
     await user.click(screen.getByRole('checkbox', { name: 'Já foi pago' }))
-    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('2026-12-17')
+    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('17/12/2026')
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(bodiesOf(CREATE)).toHaveLength(1))
@@ -156,8 +156,21 @@ describe('creating a transaction', () => {
     expect(screen.getByLabelText('Data do pagamento')).toHaveAccessibleDescription('Informe uma data válida.')
     expect(screen.getByLabelText('Data do pagamento')).toHaveFocus()
     expect(countOf(CREATE)).toBe(0)
-    await user.type(screen.getByLabelText('Data do pagamento'), '2026-12-16')
+    await user.type(screen.getByLabelText('Data do pagamento'), '16/12/2026')
     expect(screen.queryByText('Informe uma data válida.')).not.toBeInTheDocument()
+  })
+
+  it.each(['', '31/02/2027'])('refuses %j as the due date without sending anything', async (due) => {
+    const user = await openNew()
+    await fill(user, 'Aluguel', '150000')
+    await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
+    fireEvent.change(screen.getByLabelText('Vencimento'), { target: { value: due } })
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(screen.getByLabelText('Vencimento')).toHaveAccessibleDescription('Informe uma data válida.')
+    expect(screen.getByLabelText('Vencimento')).toHaveFocus()
+    expect(countOf(CREATE)).toBe(0)
   })
 
   it('focuses the amount first when the payment date is invalid too', async () => {
@@ -278,7 +291,7 @@ describe('editing a transaction', () => {
     expect(screen.getByLabelText('Tipo')).toHaveValue('EXPENSE')
     expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel')
     expect(screen.getByLabelText('Valor')).toHaveValue('1.500,00')
-    expect(screen.getByLabelText('Vencimento')).toHaveValue('2026-12-05')
+    expect(screen.getByLabelText('Vencimento')).toHaveValue('05/12/2026')
     expect(screen.getByLabelText('Categoria')).toHaveValue('c2')
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
@@ -346,7 +359,7 @@ describe('editing a transaction', () => {
     await user.clear(screen.getByLabelText('Valor'))
     await user.type(screen.getByLabelText('Valor'), '160050')
     await user.clear(screen.getByLabelText('Vencimento'))
-    await user.type(screen.getByLabelText('Vencimento'), '2026-11-30')
+    await user.type(screen.getByLabelText('Vencimento'), '30/11/2026')
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 

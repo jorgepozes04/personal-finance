@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { settleTransaction, unsettleTransaction, type Transaction } from '../../api/transactions'
-import { FormField } from '../../components/FormField'
-import { INVALID_DATE, today } from '../../lib/dates'
+import { DateField } from '../../components/DateField'
+import { INVALID_DATE, parseDate, today } from '../../lib/dates'
 import type { StartWrite } from './TransactionRow'
 
 type Props = {
@@ -49,9 +49,8 @@ export function SettlementButton({ transaction, busy, formShown, refusedDate, on
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const date = String(new FormData(event.currentTarget).get('settledOn'))
-    // The browser gives an empty value for a half-typed date as well.
-    if (date === '') {
+    const date = parseDate(String(new FormData(event.currentTarget).get('settledOn')))
+    if (date === null) {
       setDateError(INVALID_DATE)
       event.currentTarget.querySelector('input')?.focus()
       return
@@ -80,14 +79,13 @@ export function SettlementButton({ transaction, busy, formShown, refusedDate, on
           onSubmit={handleSubmit}
           className="flex basis-full flex-col gap-3 rounded-lg border p-4"
         >
-          <FormField
+          <DateField
             label={income ? 'Data do recebimento' : 'Data do pagamento'}
             name="settledOn"
-            type="date"
             max={today()}
-            defaultValue={today()}
+            date={today()}
             error={dateError ?? refusedDate}
-            onChange={() => setDateError(undefined)}
+            onEdit={() => setDateError(undefined)}
           />
           <div className="flex flex-wrap gap-2">
             <Button ref={confirm} type="submit" disabled={busy}>Confirmar</Button>

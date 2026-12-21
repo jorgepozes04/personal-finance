@@ -52,6 +52,25 @@ export function formatDate(date: string): string {
   return `${day}/${month}/${year}`
 }
 
+// Reads "05/12/2026" as "2026-12-05". Null when it is not a whole, real date.
+export function parseDate(text: string): string | null {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim())
+  if (!match) return null
+  const [day, month] = [Number(match[1]), Number(match[2])]
+  const yearMonth = `${match[3]}-${pad(month)}`
+  if (!MONTH.test(yearMonth) || day < 1 || day > daysIn(yearMonth)) return null
+  return `${yearMonth}-${pad(day)}`
+}
+
+// Adds the slashes to a date typed from the start. A typed slash completes a one-digit day or month.
+export function maskDate(text: string): string {
+  const padded = text.replace(/^(\d)\//, '0$1/').replace(/^(\d\d\/)(\d)\//, '$10$2/')
+  const digits = padded.replace(/\D/g, '').slice(0, 8)
+  const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean)
+  const slashTyped = padded.endsWith('/') && (digits.length === 2 || digits.length === 4)
+  return parts.join('/') + (slashTyped ? '/' : '')
+}
+
 export function formatPeriod(start: string, end: string | null): string {
   return end ? `De ${formatDate(start)} a ${formatDate(end)}` : `Desde ${formatDate(start)}`
 }

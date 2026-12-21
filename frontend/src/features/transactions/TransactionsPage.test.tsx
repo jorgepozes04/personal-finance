@@ -271,7 +271,7 @@ describe('settling', () => {
     routes['PUT /api/transactions/t2/settlement'] = () => Response.json({})
 
     await user.click(await screen.findByRole('button', { name: 'Marcar como recebido Salário de dezembro' }))
-    expect(screen.getByLabelText('Data do recebimento')).toHaveValue('2026-12-17')
+    expect(screen.getByLabelText('Data do recebimento')).toHaveValue('17/12/2026')
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     await waitFor(() => expect(bodiesOf('PUT /api/transactions/t2/settlement')).toEqual([{ settledOn: '2026-12-17' }]))
@@ -333,7 +333,7 @@ describe('settling', () => {
     await openSettlement(user)
 
     const date = screen.getByLabelText('Data do pagamento')
-    expect(date).toHaveValue('2026-12-17')
+    expect(date).toHaveValue('17/12/2026')
     expect(date).toHaveFocus()
     expect(countOf(SETTLE)).toBe(0)
   })
@@ -346,7 +346,7 @@ describe('settling', () => {
     }
     await openSettlement(user)
 
-    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '2026-12-14' } })
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '14/12/2026' } })
     await user.keyboard('{Enter}')
 
     expect(await within(row('Aluguel')).findByText('Pago em 14/12/2026')).toBeInTheDocument()
@@ -404,13 +404,13 @@ describe('settling', () => {
       return new Response(null, { status: 502 })
     }
     await openSettlement(user)
-    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '2026-12-14' } })
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '14/12/2026' } })
 
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar' })).toHaveFocus())
-    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('2026-12-14')
+    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('14/12/2026')
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

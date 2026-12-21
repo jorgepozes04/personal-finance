@@ -61,18 +61,14 @@ async function openEdit(rule: RecurringRule = rent) {
   return user
 }
 
-async function fill(user: UserEvents, { amount = '150000', due = '2026-12-05' } = {}) {
+async function fill(user: UserEvents, { amount = '150000', due = '05/12/2026' } = {}) {
   await user.type(field('Descrição'), 'Aluguel')
   await user.type(field('Valor'), amount)
   await user.type(field('Vencimento'), due)
   await user.selectOptions(field('Categoria'), 'Moradia')
 }
 
-// What a browser reports for a date with only some of its parts typed: no value, and bad input.
-function halfType(input: HTMLInputElement) {
-  fireEvent.change(input, { target: { value: '' } })
-  Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } })
-}
+const halfType = (input: HTMLInputElement) => fireEvent.change(input, { target: { value: '10/01/20' } })
 
 // Real browsers drop the focus from a button that becomes disabled, jsdom does not. The wait
 // lets the disabled button be rendered first.
@@ -97,9 +93,9 @@ describe('creating a recurring rule', () => {
     await openNew()
 
     expect(field('Tipo')).toHaveValue('EXPENSE')
-    expect(field('Início')).toHaveValue('2026-12-21')
+    expect(field('Início')).toHaveValue('21/12/2026')
     expect(field('Fim (opcional)')).toHaveValue('')
-    expect(field('Vencimento')).toHaveAttribute('type', 'date')
+    expect(field('Vencimento')).toHaveAttribute('placeholder', 'dd/mm/aaaa')
     expect(field('Vencimento')).toHaveValue('')
     expect(field('Vencimento')).toHaveAccessibleDescription('Escolha uma data. O dia dela se repete todo mês.')
     expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
@@ -122,8 +118,8 @@ describe('creating a recurring rule', () => {
   it('sends the end when it is filled', async () => {
     routes[CREATE] = () => Response.json(rent, { status: 201 })
     const user = await openNew()
-    await fill(user, { due: '2026-12-31' })
-    await user.type(field('Fim (opcional)'), '2027-06-30')
+    await fill(user, { due: '31/12/2026' })
+    await user.type(field('Fim (opcional)'), '30/06/2027')
 
     await save(user)
 
@@ -171,16 +167,16 @@ describe('creating a recurring rule', () => {
     await openNew()
     const choose = (label: string, value: string) => fireEvent.change(field(label), { target: { value } })
 
-    choose('Vencimento', '2026-12-10')
+    choose('Vencimento', '10/12/2026')
     expect(field('Vencimento')).toHaveAccessibleDescription('Repete todo dia 10, a partir de 10/01/2027.')
-    choose('Início', '2027-02-01')
+    choose('Início', '01/02/2027')
     expect(field('Vencimento')).toHaveAccessibleDescription('Repete todo dia 10, a partir de 10/02/2027.')
-    choose('Vencimento', '2026-12-31')
+    choose('Vencimento', '31/12/2026')
     expect(field('Vencimento')).toHaveAccessibleDescription(
       'Repete todo dia 31, a partir de 28/02/2027. Em meses mais curtos, vale o último dia.',
     )
     // Past months are never created, even when the rule started earlier.
-    choose('Início', '2026-01-01')
+    choose('Início', '01/01/2026')
     expect(field('Vencimento')).toHaveAccessibleDescription(/a partir de 31\/12\/2026\./)
   })
 
@@ -300,11 +296,11 @@ describe('editing a recurring rule', () => {
     expect(field('Tipo')).toHaveValue('EXPENSE')
     expect(field('Descrição')).toHaveValue('Aluguel')
     expect(field('Valor')).toHaveValue('1.500,00')
-    expect(field('Vencimento')).toHaveValue('2026-12-05')
+    expect(field('Vencimento')).toHaveValue('05/12/2026')
     expect(field('Vencimento')).toHaveAccessibleDescription('Repete todo dia 5.')
     expect(field('Categoria')).toHaveValue('c2')
-    expect(field('Início')).toHaveValue('2026-01-10')
-    expect(field('Fim (opcional)')).toHaveValue('2027-06-30')
+    expect(field('Início')).toHaveValue('10/01/2026')
+    expect(field('Fim (opcional)')).toHaveValue('30/06/2027')
     expect(
       screen.getByText(
         'A mudança vale para os lançamentos pendentes deste mês em diante, menos os que você ajustou.',
@@ -316,7 +312,7 @@ describe('editing a recurring rule', () => {
     vi.setSystemTime(new Date(2027, 1, 10, 12))
     routes[SAVE] = () => Response.json(rent)
     const user = await openEdit({ ...rent, dayOfMonth: 31 })
-    expect(field('Vencimento')).toHaveValue('2027-03-31')
+    expect(field('Vencimento')).toHaveValue('31/03/2027')
 
     await save(user)
 
@@ -335,7 +331,7 @@ describe('editing a recurring rule', () => {
     routes[SAVE] = () => Response.json({ ...rent, endsOn: null })
     const user = await openEdit()
     await user.clear(field('Fim (opcional)'))
-    fireEvent.change(field('Vencimento'), { target: { value: '2027-03-10' } })
+    fireEvent.change(field('Vencimento'), { target: { value: '10/03/2027' } })
 
     await save(user)
 

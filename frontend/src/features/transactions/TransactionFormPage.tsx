@@ -12,10 +12,11 @@ import {
   type Transaction,
 } from '../../api/transactions'
 import { AmountField } from '../../components/AmountField'
+import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
-import { currentMonth, INVALID_DATE, today } from '../../lib/dates'
+import { currentMonth, INVALID_DATE, parseDate, today } from '../../lib/dates'
 import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
 import { CategoryChoice } from '../categories/CategoryChoice'
 import { TypeChoice } from '../categories/TypeChoice'
@@ -54,6 +55,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
   const [categoryId, setCategoryId] = useState(transaction?.category.id ?? '')
   const [paid, setPaid] = useState(false)
   const [amountError, setAmountError] = useState<string>()
+  const [dueOnError, setDueOnError] = useState<string>()
   const [settledOnError, setSettledOnError] = useState<string>()
   const save = useTransactionMutation((input: CreateTransactionInput) =>
     transaction
@@ -84,17 +86,17 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const amount = parseAmount(String(data.get('amount')))
-    const settledOn = String(data.get('settledOn') ?? '')
-    // The browser gives an empty value for a half-typed date as well.
-    const settledOnMissing = paid && settledOn === ''
+    const dueOn = parseDate(String(data.get('dueOn')))
+    const settledOn = parseDate(String(data.get('settledOn') ?? ''))
+    const settledOnMissing = paid && settledOn === null
     setAmountError(amount === null ? INVALID_AMOUNT : undefined)
+    setDueOnError(dueOn === null ? INVALID_DATE : undefined)
     setSettledOnError(settledOnMissing ? INVALID_DATE : undefined)
-    if (amount === null || settledOnMissing) {
-      const first = amount === null ? 'amount' : 'settledOn'
+    if (amount === null || dueOn === null || settledOnMissing) {
+      const first = amount === null ? 'amount' : dueOn === null ? 'dueOn' : 'settledOn'
       event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
       return
     }
-    const dueOn = String(data.get('dueOn'))
     const input: CreateTransactionInput = {
       description: String(data.get('description')),
       amount,
@@ -102,7 +104,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
       categoryId,
     }
     // A pending transaction has no settlement date at all; null would not mean the same.
-    if (paid) input.settledOn = settledOn
+    if (paid && settledOn !== null) input.settledOn = settledOn
     save.mutate(input, { onSuccess: () => navigate(monthPath(dueOn.slice(0, 7))) })
   }
 
@@ -142,12 +144,12 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
           error={fieldErrors.amount ?? amountError}
           onEdit={() => setAmountError(undefined)}
         />
-        <FormField
+        <DateField
           label="Vencimento"
           name="dueOn"
-          type="date"
-          defaultValue={transaction?.dueOn ?? today()}
-          error={fieldErrors.dueOn}
+          date={transaction?.dueOn ?? today()}
+          error={dueOnError ?? fieldErrors.dueOn}
+          onEdit={() => setDueOnError(undefined)}
         />
         <CategoryChoice
           categories={categories}
@@ -173,13 +175,12 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
               <label htmlFor={checkboxId}>{income ? 'Já foi recebido' : 'Já foi pago'}</label>
             </div>
             {paid && (
-              <FormField
+              <DateField
                 label={income ? 'Data do recebimento' : 'Data do pagamento'}
                 name="settledOn"
-                type="date"
-                defaultValue={today()}
+                date={today()}
                 error={settledOnError ?? fieldErrors.settledOn}
-                onChange={() => setSettledOnError(undefined)}
+                onEdit={() => setSettledOnError(undefined)}
               />
             )}
           </>

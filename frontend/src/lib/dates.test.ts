@@ -7,7 +7,9 @@ import {
   formatMonth,
   formatPeriod,
   isMonth,
+  maskDate,
   nextDateWithDay,
+  parseDate,
   today,
 } from './dates'
 
@@ -86,6 +88,37 @@ describe('months', () => {
     expect(isMonth('1999-12')).toBe(false)
     expect(isMonth('2101-01')).toBe(false)
     expect(isMonth('0000-01')).toBe(false)
+  })
+})
+
+describe('parseDate', () => {
+  it.each([
+    ['05/12/2026', '2026-12-05'],
+    ['5/1/2027', '2027-01-05'],
+    [' 29/02/2028 ', '2028-02-29'],
+  ])('reads %j as %s', (text, date) => {
+    expect(parseDate(text)).toBe(date)
+  })
+
+  it.each(['', '05/12', '05/12/26', '29/02/2027', '31/04/2027', '00/01/2027', '12/31/2026', '2026-12-05'])(
+    'refuses %j',
+    (text) => {
+      expect(parseDate(text)).toBeNull()
+    },
+  )
+})
+
+describe('maskDate', () => {
+  it.each([
+    ['0', '0'],
+    ['051', '05/1'],
+    ['05122', '05/12/2'],
+    ['5/', '05/'],
+    ['05/1/', '05/01/'],
+    ['051220267', '05/12/2026'],
+    ['ab', ''],
+  ])('%j becomes %j', (text, masked) => {
+    expect(maskDate(text)).toBe(masked)
   })
 })
 

@@ -12,11 +12,12 @@ import {
   type RecurringRuleInput,
 } from '../../api/recurringRules'
 import { AmountField } from '../../components/AmountField'
+import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
-import { currentMonth, firstDueDate, formatDate, INVALID_DATE, nextDateWithDay, today } from '../../lib/dates'
+import { currentMonth, firstDueDate, formatDate, INVALID_DATE, nextDateWithDay, parseDate, today } from '../../lib/dates'
 import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
 import { CategoryChoice } from '../categories/CategoryChoice'
 import { TypeChoice } from '../categories/TypeChoice'
@@ -99,13 +100,14 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
     const form = event.currentTarget
     const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement
     const amount = parseAmount(input('amount').value)
-    const endsOn = input('endsOn').value
+    const endsOnText = input('endsOn').value.trim()
+    const endsOn = parseDate(endsOnText)
     const errors = {
       amount: amount === null ? INVALID_AMOUNT : undefined,
       dayOfMonth: dueDate === '' ? INVALID_DATE : undefined,
       startsOn: startsOn === '' ? INVALID_DATE : undefined,
-      // A half-typed date has an empty value too, but it does not mean "no end".
-      endsOn: input('endsOn').validity.badInput ? INVALID_DATE : undefined,
+      // A half-typed date does not mean "no end".
+      endsOn: endsOnText !== '' && endsOn === null ? INVALID_DATE : undefined,
     }
     setCheckErrors(errors)
     const firstInvalid = CHECKED_FIELDS.find((field) => errors[field])
@@ -122,7 +124,7 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
         dayOfMonth: dayOf(dueDate),
         categoryId,
         startsOn,
-        ...(endsOn !== '' && { endsOn }),
+        ...(endsOn !== null && { endsOn }),
       },
       { onSuccess: () => navigate('/fixos'), onError: remember },
     )
@@ -156,13 +158,12 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
           onEdit={() => clearError('amount')}
           {...checked('amount')}
         />
-        <FormField
+        <DateField
           label="Vencimento"
-          type="date"
           hint={dueHint(dueDate, startsOn, !rule)}
-          value={dueDate}
-          onChange={(e) => {
-            setDueDate(e.target.value)
+          date={dueDate}
+          onEdit={(date) => {
+            setDueDate(date)
             clearError('dayOfMonth')
           }}
           {...checked('dayOfMonth')}
@@ -175,21 +176,19 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
           error={fieldErrors.categoryId}
           onChange={setCategoryId}
         />
-        <FormField
+        <DateField
           label="Início"
-          type="date"
-          value={startsOn}
-          onChange={(e) => {
-            setStartsOn(e.target.value)
+          date={startsOn}
+          onEdit={(date) => {
+            setStartsOn(date)
             clearError('startsOn')
           }}
           {...checked('startsOn')}
         />
-        <FormField
+        <DateField
           label="Fim (opcional)"
-          type="date"
-          defaultValue={rule?.endsOn ?? undefined}
-          onChange={() => clearError('endsOn')}
+          date={rule?.endsOn ?? undefined}
+          onEdit={() => clearError('endsOn')}
           {...checked('endsOn')}
         />
         <Button ref={submit} type="submit" disabled={save.isPending || !categories.isSuccess}>Salvar</Button>
