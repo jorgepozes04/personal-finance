@@ -17,6 +17,10 @@ export class ApiError extends Error {
   }
 }
 
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
 function readXsrfToken(): string | undefined {
   for (const cookie of document.cookie.split(';')) {
     const [name, ...value] = cookie.trim().split('=')

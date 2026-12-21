@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { ApiError } from '../../api/client'
+import { ApiError, isNotFound } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import { settleTransaction, unsettleTransaction, type Transaction } from '../../api/transactions'
 import { FormField } from '../../components/FormField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { INVALID_DATE, today } from '../../lib/dates'
-import { isNotFound, useTransactionMutation } from './useTransactions'
+import { useTransactionMutation } from './useTransactions'
 
 type Props = {
   transaction: Transaction

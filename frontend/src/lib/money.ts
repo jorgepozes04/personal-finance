@@ -1,3 +1,5 @@
+export const INVALID_AMOUNT = 'Informe um valor válido, como 1.234,56.'
+
 const WITH_COMMA = /^(?:[1-9]\d{0,2}(?:\.\d{3})+|\d+),(\d{1,2})$/
 const THOUSANDS = /^[1-9]\d{0,2}(?:\.\d{3})+$/
 const WITH_DOT = /^\d+\.\d{1,2}$/

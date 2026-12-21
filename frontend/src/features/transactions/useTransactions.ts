@@ -1,10 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError } from '../../api/client'
+import { isNotFound } from '../../api/client'
 import { fetchTransaction, fetchTransactions } from '../../api/transactions'
-
-export function isNotFound(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404
-}
 
 // The screens offer their own "Tentar novamente".
 export function useTransactions(month: string) {

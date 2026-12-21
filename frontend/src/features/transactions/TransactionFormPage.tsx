@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
+import { useId, useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import type { Category } from '../../api/categories'
-import { ApiError } from '../../api/client'
+import { ApiError, isNotFound } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import {
   createTransaction,
@@ -11,19 +11,18 @@ import {
   type CreateTransactionInput,
   type Transaction,
 } from '../../api/transactions'
+import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
-import { SelectField } from '../../components/SelectField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
-import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { currentMonth, INVALID_DATE, today } from '../../lib/dates'
-import { parseAmount, toAmountInput } from '../../lib/money'
-import { useCategories } from '../categories/useCategories'
+import { INVALID_AMOUNT, parseAmount, toAmountInput } from '../../lib/money'
+import { CategoryChoice } from '../categories/CategoryChoice'
+import { TypeChoice } from '../categories/TypeChoice'
+import { categoryOptions, useCategories } from '../categories/useCategories'
 import { monthPath } from './paths'
-import { isNotFound, useTransaction, useTransactionMutation } from './useTransactions'
+import { useTransaction, useTransactionMutation } from './useTransactions'
 
 type Kind = Category['type']
-
-const INVALID_AMOUNT = 'Informe um valor válido, como 1.234,56.'
 
 function BackLink({ to }: { to: string }) {
   return (
@@ -33,105 +32,15 @@ function BackLink({ to }: { to: string }) {
   )
 }
 
-// Active categories of the type, plus the one the transaction already uses even if archived.
-function categoryOptions(categories: Category[], kind: Kind, current?: Category) {
-  return categories.filter(
-    (category) => category.type === kind && (!category.archived || category.id === current?.id),
-  )
-}
-
-type ChoiceProps = {
-  categories: ReturnType<typeof useCategories>
-  kind: Kind
-  current?: Category
-  value: string
-  error?: string
-  onChange: (id: string) => void
-}
-
-function CategoryChoice({ categories, kind, current, value, error, onChange }: ChoiceProps) {
-  if (categories.isPending) return <p role="status">Carregando categorias...</p>
-  if (categories.isError) {
-    return (
-      <div className="flex flex-col items-start gap-2">
-        <p role="alert">Não foi possível carregar as categorias.</p>
-        <Button type="button" variant="outline" onClick={() => void categories.refetch()}>
-          Tentar novamente
-        </Button>
-      </div>
-    )
-  }
-  const options = categoryOptions(categories.data, kind, current)
-  if (options.length === 0) {
-    return (
-      <p>
-        Não há categoria de {kind === 'INCOME' ? 'entrada' : 'saída'} ativa.{' '}
-        <Link to="/categorias" className="underline underline-offset-4">Cadastrar categoria</Link>
-      </p>
-    )
-  }
-  return (
-    <SelectField label="Categoria" name="categoryId" value={value} error={error} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Escolha uma categoria</option>
-      {options.map((category) => (
-        <option key={category.id} value={category.id}>
-          {category.name}
-          {category.archived ? ' (arquivada)' : ''}
-        </option>
-      ))}
-    </SelectField>
-  )
-}
-
-function DeleteSection({ transaction }: { transaction: Transaction }) {
+function DeleteTransaction({ transaction }: { transaction: Transaction }) {
   const navigate = useNavigate()
-  const [confirming, setConfirming] = useState(false)
   const remove = useTransactionMutation(() => deleteTransaction(transaction.id))
-  const open = useRef<HTMLButtonElement>(null)
-  const cancel = useRef<HTMLButtonElement>(null)
-  const { ref: confirm, remember } = useRestoreFocus<HTMLButtonElement>(remove.isPending)
-
-  useEffect(() => {
-    if (confirming) cancel.current?.focus()
-  }, [confirming])
-
-  function handleCancel() {
-    remove.reset()
-    setConfirming(false)
-    open.current?.focus()
-  }
-
   return (
-    <section aria-label="Excluir" className="flex flex-col items-start gap-3 border-t pt-4">
-      <Button ref={open} type="button" variant="destructive" onClick={() => setConfirming(true)}>
-        Excluir
-      </Button>
-      {confirming && (
-        <div className="flex flex-col gap-3 rounded-lg border p-4">
-          <p>Excluir este lançamento?</p>
-          {remove.isError && <p role="alert" className="text-red-700">{errorMessage(remove.error)}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              ref={confirm}
-              type="button"
-              variant="destructive"
-              disabled={remove.isPending}
-              onClick={() => {
-                remember()
-                remove.mutate(undefined, {
-                  onSuccess: () => navigate(monthPath(transaction.dueOn.slice(0, 7))),
-                })
-              }}
-            >
-              Confirmar exclusão
-            </Button>
-            <Button ref={cancel} type="button" variant="outline" disabled={remove.isPending} onClick={handleCancel}>
-              Cancelar
-            </Button>
-          </div>
-        </div>
-      )}
-    </section>
+    <DeleteSection
+      question="Excluir este lançamento?"
+      onDelete={() => remove.mutateAsync(undefined)}
+      onDeleted={() => navigate(monthPath(transaction.dueOn.slice(0, 7)))}
+    />
   )
 }
 
@@ -209,10 +118,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
         {general && <p role="alert" className="text-red-700">{general}</p>}
-        <SelectField label="Tipo" name="kind" value={kind} onChange={(e) => handleKind(e.target.value as Kind)}>
-          <option value="EXPENSE">Saída</option>
-          <option value="INCOME">Entrada</option>
-        </SelectField>
+        <TypeChoice value={kind} onChange={handleKind} />
         <FormField
           label="Descrição"
           name="description"
@@ -274,7 +180,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
         )}
         <Button type="submit" disabled={save.isPending || !categories.isSuccess}>Salvar</Button>
       </form>
-      {transaction && <DeleteSection transaction={transaction} />}
+      {transaction && <DeleteTransaction transaction={transaction} />}
     </div>
   )
 }
