@@ -18,7 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
-import com.personalfinance.category.InitialCategories;
+import com.personalfinance.category.service.InitialCategories;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties =

@@ -13,7 +13,7 @@ Controle financeiro pessoal. API Spring Boot em `backend/`, React em `frontend/`
 
 - Código, tabelas e commits em inglês; interface e documentação em português.
 - Conventional Commits. Mudanças entram na `main` por pull request com CI verde.
-- Pacotes do backend por funcionalidade, sob `com.personalfinance`.
+- Pacotes do backend por funcionalidade, sob `com.personalfinance`, com as camadas dentro de cada uma (`controller`, `service`, `repository`, `model`, `dto`). Código comum em `shared`. Veja `docs/adr/0006-layers-inside-features.md`.
 - Testes de integração do backend terminam em `IT`.
 - Nunca altere uma migração Flyway já integrada; crie uma nova.
 - O repositório é público: nada de segredos, dados financeiros reais ou e-mails pessoais.
