@@ -112,6 +112,16 @@ public class Transaction {
         assign(category, description, amount, dueOn);
     }
 
+    /** Reactivates a skipped transaction with the values it has. */
+    public void unskip() {
+        this.status = TransactionStatus.PENDING;
+    }
+
+    /** Makes an occurrence keep its values when its rule is edited. */
+    public void markAdjusted() {
+        this.adjusted = true;
+    }
+
     private void assign(Category category, String description, BigDecimal amount, LocalDate dueOn) {
         this.category = category;
         this.type = category.getType();

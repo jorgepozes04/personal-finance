@@ -103,15 +103,6 @@ public class TransactionService {
         return transactions.saveAndFlush(transaction);
     }
 
-    @Transactional
-    public Transaction unskip(UUID userId, UUID id) {
-        var transaction = findForUpdate(userId, id);
-        if (transaction.getStatus() == TransactionStatus.SKIPPED) {
-            transaction.unsettle();
-        }
-        return transactions.saveAndFlush(transaction);
-    }
-
     private Transaction find(UUID userId, UUID id) {
         return transactions.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new NotFoundException(TransactionMessages.NOT_FOUND));

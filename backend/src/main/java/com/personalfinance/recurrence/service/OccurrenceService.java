@@ -6,13 +6,17 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.UUID;
 
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.personalfinance.recurrence.model.RecurringRule;
 import com.personalfinance.recurrence.repository.RecurringRuleRepository;
+import com.personalfinance.shared.exception.NotFoundException;
 import com.personalfinance.transaction.model.Transaction;
+import com.personalfinance.transaction.model.TransactionStatus;
 import com.personalfinance.transaction.repository.TransactionRepository;
+import com.personalfinance.transaction.validation.TransactionMessages;
 
 @Service
 public class OccurrenceService {
@@ -76,6 +80,35 @@ public class OccurrenceService {
     public void removeOpen(UUID userId, UUID ruleId) {
         transactions.deleteAll(transactions.findRemovableForUpdate(userId, ruleId, currentMonth()));
         transactions.flush();
+    }
+
+    /**
+     * Makes a skipped transaction pending again. From the current month on, an occurrence that was not adjusted takes
+     * the current values of its rule. Outside the rule's start and end it keeps its own and becomes adjusted, or the
+     * next edit of the rule would delete it. Locks the rule first, then the occurrence, like the edits of a rule.
+     */
+    @Transactional
+    public Transaction reactivate(UUID userId, UUID id) {
+        var rule = transactions.findRuleId(id, userId)
+                .flatMap(ruleId -> rules.findForUpdateByIdAndUserId(ruleId, userId));
+        var transaction = transactions.findForUpdateByIdAndUserId(id, userId)
+                .orElseThrow(() -> new NotFoundException(TransactionMessages.NOT_FOUND));
+        if (transaction.getStatus() == TransactionStatus.SKIPPED) {
+            transaction.unskip();
+            if (rule.isPresent() && !transaction.isAdjusted()
+                    && !transaction.getReferenceMonth().isBefore(YearMonth.now(clock))) {
+                followRuleOrKeep(transaction, rule.get());
+            }
+        }
+        // For the response, which is built after the session. The lock query does not load it.
+        Hibernate.initialize(transaction.getCategory());
+        return transactions.saveAndFlush(transaction);
+    }
+
+    private static void followRuleOrKeep(Transaction occurrence, RecurringRule rule) {
+        rule.dueOn(occurrence.getReferenceMonth()).ifPresentOrElse(
+                dueOn -> occurrence.followRule(rule.getCategory(), rule.getDescription(), rule.getAmount(), dueOn),
+                occurrence::markAdjusted);
     }
 
     private LocalDate currentMonth() {

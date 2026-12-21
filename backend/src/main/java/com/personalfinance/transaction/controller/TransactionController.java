@@ -89,11 +89,4 @@ public class TransactionController {
     public TransactionResponse skipTransaction(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
         return TransactionResponse.from(service.skip(user.id(), id));
     }
-
-    /** Changes nothing unless the transaction is skipped. */
-    @DeleteMapping("/{id}/skip")
-    public TransactionResponse reactivateTransaction(@AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable UUID id) {
-        return TransactionResponse.from(service.unskip(user.id(), id));
-    }
 }

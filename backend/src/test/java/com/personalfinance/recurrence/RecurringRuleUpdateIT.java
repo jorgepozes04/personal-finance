@@ -22,6 +22,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import tools.jackson.databind.JsonNode;
+
 import com.personalfinance.ApiClient;
 import com.personalfinance.MutableClock;
 import com.personalfinance.TestcontainersConfiguration;
@@ -223,6 +225,113 @@ class RecurringRuleUpdateIT {
         assertThat(occurrences()).hasSize(12).isEqualTo(before);
     }
 
+    @Test
+    void aSkippedMonthLeftByADeletedRuleStaysSkippedAndCanBeReactivated() throws Exception {
+        skip("2027-01");
+        var id = occurrenceId("2027-01").toString();
+
+        assertThat(client.delete(RULES + "/" + ruleId).statusCode()).isEqualTo(204);
+
+        var left = TransactionTestSupport.get(client, id);
+        assertThat(left.get("status").asString()).isEqualTo("SKIPPED");
+        assertThat(left.get("ruleId").isNull()).isTrue();
+        var reactivated = client.delete("/api/transactions/" + id + "/skip");
+        assertThat(reactivated.statusCode()).as(reactivated.body()).isEqualTo(200);
+        assertThat(read(reactivated)).isEqualTo(TransactionTestSupport.get(client, id));
+        assertThat(stored(id)).isEqualTo("Aluguel|10.00|2027-01-10|PENDING|f");
+    }
+
+    @Test
+    void reactivatingFromTheCurrentMonthOnAppliesTheCurrentRule() throws Exception {
+        skip("2027-02");
+        skip("2027-04");
+        put(body("Aluguel novo", "1800", 20, categoryId(client, "Salário"), "2026-12-01", null));
+
+        var february = reactivate("2027-02");
+        var april = reactivate("2027-04");
+
+        assertThat(february.get("status").asString()).isEqualTo("PENDING");
+        assertThat(february.get("dueOn").asString()).isEqualTo("2027-02-20");
+        assertThat(april.get("description").asString()).isEqualTo("Aluguel novo");
+        assertThat(april.get("amount").asString()).isEqualTo("1800.00");
+        assertThat(april.get("dueOn").asString()).isEqualTo("2027-04-20");
+        assertThat(april.get("category").get("name").asString()).isEqualTo("Salário");
+        assertThat(occurrences()).hasSize(14)
+                .containsEntry("2027-02", "Aluguel novo|1800.00|2027-02-20|Salário|INCOME|PENDING|f")
+                .containsEntry("2027-04", "Aluguel novo|1800.00|2027-04-20|Salário|INCOME|PENDING|f");
+
+        put(body("Aluguel", "1900", 20, housing, "2026-12-01", null));
+
+        assertThat(occurrences())
+                .containsEntry("2027-04", "Aluguel|1900.00|2027-04-20|Moradia|EXPENSE|PENDING|f");
+    }
+
+    @Test
+    void aMonthReactivatedOutsideTheRuleKeepsItsValuesAndSurvivesTheNextEdit() throws Exception {
+        skip("2027-02");
+        skip("2027-08");
+        put(body("Aluguel novo", "20", 12, housing, "2027-03-01", "2027-06-30"));
+
+        reactivate("2027-02");
+        reactivate("2027-08");
+
+        var february = "Aluguel|10.00|2027-02-10|Moradia|EXPENSE|PENDING|t";
+        var august = "Aluguel|10.00|2027-08-10|Moradia|EXPENSE|PENDING|t";
+        assertThat(occurrences()).containsEntry("2027-02", february).containsEntry("2027-08", august);
+
+        put(body("Aluguel novo", "30", 12, housing, "2027-03-01", "2027-06-30"));
+
+        assertThat(occurrences()).containsEntry("2027-02", february).containsEntry("2027-08", august)
+                .containsEntry("2027-03", "Aluguel novo|30.00|2027-03-12|Moradia|EXPENSE|PENDING|f");
+    }
+
+    @Test
+    void anAdjustedOrPastMonthIsReactivatedWithItsOwnValues() throws Exception {
+        skip("2027-01");
+        adjust("2027-04");
+        skip("2027-04");
+        put(body("Aluguel novo", "20", 12, housing, "2026-12-01", null));
+
+        reactivate("2027-01");
+        reactivate("2027-04");
+
+        assertThat(occurrences()).containsEntry("2027-01", "Aluguel|10.00|2027-01-10|Moradia|EXPENSE|PENDING|f")
+                .containsEntry("2027-04", "Ajustado|99.00|2027-04-20|Moradia|EXPENSE|PENDING|t");
+    }
+
+    @Test
+    void neitherReactivatingAMonthThatIsNotSkippedNorUndoingAPaymentAppliesTheRule() throws Exception {
+        settle("2027-02");
+        adjust("2027-03");
+        put(body("Aluguel novo", "20", 12, housing, "2026-12-01", null));
+        var before = occurrences();
+
+        reactivate("2027-02");
+        reactivate("2027-03");
+        reactivate("2027-04");
+
+        assertThat(occurrences()).isEqualTo(before);
+
+        assertThat(client.delete("/api/transactions/" + occurrenceId("2027-02") + "/settlement").statusCode())
+                .isEqualTo(200);
+
+        assertThat(occurrences()).containsEntry("2027-02", "Aluguel|10.00|2027-02-10|Moradia|EXPENSE|PENDING|f");
+    }
+
+    @Test
+    void anotherUserCannotReactivateAMonth() throws Exception {
+        skip("2027-04");
+        put(body("Aluguel novo", "20", 12, housing, "2026-12-01", null));
+        var before = occurrences();
+
+        var response = ApiClient.loggedIn(port).delete("/api/transactions/" + occurrenceId("2027-04") + "/skip");
+
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(404);
+        assertThat(read(response).get("detail").asString()).isEqualTo("Lançamento não encontrado.");
+        assertThat(occurrences()).isEqualTo(before)
+                .containsEntry("2027-04", "Aluguel|10.00|2027-04-10|Moradia|EXPENSE|SKIPPED|f");
+    }
+
     private HttpResponse<String> put(String body) {
         return client.putJson(RULES + "/" + ruleId, body);
     }
@@ -234,6 +343,12 @@ class RecurringRuleUpdateIT {
 
     private void skip(String month) {
         assertThat(client.putJson("/api/transactions/" + occurrenceId(month) + "/skip", "").statusCode()).isEqualTo(200);
+    }
+
+    private JsonNode reactivate(String month) throws Exception {
+        var response = client.delete("/api/transactions/" + occurrenceId(month) + "/skip");
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return read(response);
     }
 
     private void adjust(String month) {
@@ -249,6 +364,12 @@ class RecurringRuleUpdateIT {
     private UUID occurrenceId(String month) {
         return jdbcTemplate.queryForObject("SELECT id FROM transactions WHERE rule_id = ? AND reference_month = ?::date",
                 UUID.class, ruleId, month + "-01");
+    }
+
+    /** Also for a transaction whose rule is gone: description, amount, due date, status and whether it was adjusted. */
+    private String stored(String id) {
+        return jdbcTemplate.queryForObject("SELECT concat_ws('|', description, amount, due_on, status, adjusted)"
+                + " FROM transactions WHERE id = ?::uuid", String.class, id);
     }
 
     /**

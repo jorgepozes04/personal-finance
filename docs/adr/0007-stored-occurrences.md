@@ -12,6 +12,7 @@ Um lançamento fixo se repete todo mês. Suas ocorrências poderiam ser calculad
 - As linhas do mês atual e dos 11 seguintes são criadas ao salvar a regra, ao iniciar a aplicação e uma vez por dia. Um bloqueio na regra impede que duas gerações se atropelem, e a restrição única `(rule_id, reference_month)` é a garantia final contra duplicatas.
 - Uma ocorrência não pode ser excluída, só pulada. Sem a linha, a próxima geração a criaria de novo. A linha pulada registra a escolha e pode ser reativada.
 - Editar a regra altera só as ocorrências pendentes e não ajustadas, do mês atual em diante. A regra é bloqueada primeiro e as ocorrências depois, em ordem de mês. As condições ficam na própria consulta, para o PostgreSQL conferi-las de novo depois de esperar por um pagamento em andamento.
+- Reativar um mês pulado, do atual em diante e não ajustado, aplica os valores atuais da regra, porque ele volta a ser uma ocorrência que a regra controla. Se o mês ficou fora do início e do fim da regra, a linha mantém os seus valores e passa a contar como ajustada; senão, a próxima edição da regra a apagaria. Meses passados, ajustados ou sem regra voltam como estavam. A regra também é bloqueada antes da ocorrência.
 - Excluir a regra remove as ocorrências pendentes e puladas do mês atual em diante. As demais ficam como lançamentos comuns.
 - A tarefa diária não tem sessão, então faz a única consulta que atravessa usuários, exceção à [decisão 4](0004-user-data-isolation.md). Ela lê só os ids da regra e do dono, e o resto do trabalho filtra por esse dono.
 

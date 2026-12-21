@@ -132,6 +132,51 @@ class RecurringRuleConcurrencyIT {
         assertThat(transactions()).hasSize(12).isEqualTo(before);
     }
 
+    @Test
+    void aMonthReactivatedAfterWaitingForAnEditHasTheNewAmount() throws Exception {
+        reactivateMarchWhileTheRuleChanges("UPDATE recurring_rules SET amount = 20 WHERE id = ?::uuid");
+
+        assertThat(transactions()).hasSize(12).contains("2027-03-10|20.00|PENDING");
+        assertThat(marchIsAdjusted()).isFalse();
+    }
+
+    @Test
+    void aMonthReactivatedAfterWaitingForADeletionKeepsItsValues() throws Exception {
+        reactivateMarchWhileTheRuleChanges("DELETE FROM recurring_rules WHERE id = ?::uuid");
+
+        assertThat(transactions()).hasSize(12).contains("2027-03-10|10.00|PENDING");
+        assertThat(marchIsAdjusted()).isFalse();
+    }
+
+    @Test
+    void anAdjustmentSavedWhileTheReactivationWaitsIsKept() throws Exception {
+        reactivateMarchWhileTheRuleChanges("UPDATE transactions SET amount = 99, adjusted = true"
+                + " WHERE rule_id = ?::uuid AND reference_month = DATE '2027-03-01'");
+
+        assertThat(transactions()).hasSize(12).contains("2027-03-10|99.00|PENDING");
+        assertThat(marchIsAdjusted()).isTrue();
+    }
+
+    /** {@code change} runs while the reactivation waits for the rule, whose id is its only parameter. */
+    private void reactivateMarchWhileTheRuleChanges(String change) throws Exception {
+        var skip = "/api/transactions/" + marchId() + "/skip";
+        assertThat(client.putJson(skip, "").statusCode()).isEqualTo(200);
+        try (var executor = Executors.newCachedThreadPool();
+                var lock = new RowLock(dataSource, "recurring_rules", ruleId.toString())) {
+            var reactivation = executor.submit(() -> client.delete(skip));
+            awaitWaiters(jdbcTemplate, "recurring_rules", 1);
+            lock.execute(change);
+            lock.commit();
+
+            assertThat(reactivation.get(15, TimeUnit.SECONDS).statusCode()).isEqualTo(200);
+        }
+    }
+
+    private boolean marchIsAdjusted() {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT adjusted FROM transactions WHERE user_id = ?"
+                + " AND reference_month = DATE '2027-03-01'", Boolean.class, userId));
+    }
+
     private String marchId() {
         return jdbcTemplate.queryForObject("SELECT id FROM transactions WHERE rule_id = ?"
                 + " AND reference_month = DATE '2027-03-01'", UUID.class, ruleId).toString();

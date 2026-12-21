@@ -32,6 +32,13 @@ public interface TransactionRepository extends Repository<Transaction, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Transaction> findForUpdateByIdAndUserId(UUID id, UUID userId);
 
+    /**
+     * The rule of an occurrence, to lock it before the occurrence. Reads only the id, so no entity is loaded before
+     * the wait. Empty if the transaction has no rule or does not exist.
+     */
+    @Query("SELECT t.ruleId FROM Transaction t WHERE t.id = :id AND t.userId = :userId")
+    Optional<UUID> findRuleId(UUID id, UUID userId);
+
     /** The months, as their first day, in which the rule already has an occurrence. */
     @Query("SELECT t.referenceMonth FROM Transaction t WHERE t.userId = :userId AND t.ruleId = :ruleId"
             + " AND t.referenceMonth >= :fromMonth")
