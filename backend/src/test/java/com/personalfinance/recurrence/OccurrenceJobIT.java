@@ -171,7 +171,7 @@ class OccurrenceJobIT {
             second.get(15, TimeUnit.SECONDS);
         }
 
-        assertThat(dueDates(jdbcTemplate, ruleId)).hasSize(15).endsWith("2028-02-05");
+        assertThat(dueDates(jdbcTemplate, ruleId)).hasSize(15).doesNotHaveDuplicates().endsWith("2028-02-05");
     }
 
     @Test
