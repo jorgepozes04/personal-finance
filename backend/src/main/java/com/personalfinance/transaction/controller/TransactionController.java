@@ -21,12 +21,12 @@ import jakarta.validation.Valid;
 
 import com.personalfinance.auth.security.AuthenticatedUser;
 import com.personalfinance.shared.exception.UnreadableRequestException;
+import com.personalfinance.shared.validation.SupportedDates;
 import com.personalfinance.transaction.dto.CreateTransactionRequest;
 import com.personalfinance.transaction.dto.SettlementRequest;
 import com.personalfinance.transaction.dto.TransactionResponse;
 import com.personalfinance.transaction.dto.UpdateTransactionRequest;
 import com.personalfinance.transaction.service.TransactionService;
-import com.personalfinance.transaction.validation.SupportedDates;
 
 @RestController
 @RequestMapping("/api/transactions")
@@ -78,9 +78,15 @@ public class TransactionController {
         return TransactionResponse.from(service.settle(user.id(), id, request.settledOn()));
     }
 
-    /** Also answers 200 when the transaction is already pending. */
+    /** Changes nothing unless the transaction is settled, so a skipped one stays skipped. */
     @DeleteMapping("/{id}/settlement")
     public TransactionResponse unsettleTransaction(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
         return TransactionResponse.from(service.unsettle(user.id(), id));
+    }
+
+    /** Also answers 200 when the occurrence is already skipped. */
+    @PutMapping("/{id}/skip")
+    public TransactionResponse skipTransaction(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+        return TransactionResponse.from(service.skip(user.id(), id));
     }
 }

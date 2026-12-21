@@ -30,6 +30,14 @@ export function settleTransaction(id: string, settledOn: string): Promise<Transa
   return sendJson<Transaction>('PUT', `/api/transactions/${encodeURIComponent(id)}/settlement`, { settledOn })
 }
 
+export function skipTransaction(id: string): Promise<Transaction> {
+  return apiFetch<Transaction>(`/api/transactions/${encodeURIComponent(id)}/skip`, { method: 'PUT' })
+}
+
+export function unskipTransaction(id: string): Promise<Transaction> {
+  return apiFetch<Transaction>(`/api/transactions/${encodeURIComponent(id)}/skip`, { method: 'DELETE' })
+}
+
 export function unsettleTransaction(id: string): Promise<Transaction> {
   return apiFetch<Transaction>(`/api/transactions/${encodeURIComponent(id)}/settlement`, { method: 'DELETE' })
 }

@@ -1,41 +1,11 @@
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
-import type { Transaction } from '../../api/transactions'
 import { RefreshError } from '../../components/RefreshError'
-import { currentMonth, formatDate, isMonth } from '../../lib/dates'
-import { formatAmount } from '../../lib/money'
+import { currentMonth, isMonth } from '../../lib/dates'
 import { MonthPicker } from './MonthPicker'
-import { SettlementButton } from './SettlementButton'
+import { TransactionRow } from './TransactionRow'
 import { useTransactions } from './useTransactions'
-
-function situation(transaction: Transaction) {
-  if (transaction.status === 'PENDING' || !transaction.settledOn) return 'Pendente'
-  const verb = transaction.category.type === 'INCOME' ? 'Recebido' : 'Pago'
-  return `${verb} em ${formatDate(transaction.settledOn)}`
-}
-
-function TransactionRow({ transaction, onMissing }: { transaction: Transaction; onMissing: (message: string) => void }) {
-  const income = transaction.category.type === 'INCOME'
-  return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-48">
-        <Link to={`/lancamentos/${transaction.id}`} className="break-words font-medium underline-offset-4 hover:underline">
-          {transaction.description}
-        </Link>
-        <p className="break-words text-muted-foreground">
-          <span>{income ? 'Entrada' : 'Saída'}</span> · <span>{transaction.category.name}</span>
-        </p>
-      </div>
-      <div className="text-right">
-        <p className="font-medium">{formatAmount(transaction.amount)}</p>
-        <p className="text-muted-foreground">{formatDate(transaction.dueOn)}</p>
-      </div>
-      <p className="basis-full text-muted-foreground sm:basis-auto">{situation(transaction)}</p>
-      <SettlementButton transaction={transaction} onMissing={onMissing} />
-    </li>
-  )
-}
 
 export function TransactionsPage() {
   const [params] = useSearchParams()

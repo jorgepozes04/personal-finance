@@ -25,6 +25,7 @@ const rent: Transaction = {
   settledOn: null,
   status: 'PENDING',
   category: housing,
+  ruleId: null,
 }
 const pay: Transaction = {
   id: 't2',
@@ -34,6 +35,7 @@ const pay: Transaction = {
   settledOn: '2026-12-02',
   status: 'SETTLED',
   category: salary,
+  ruleId: null,
 }
 
 const DECEMBER = 'GET /api/transactions?month=2026-12'
@@ -80,7 +82,7 @@ describe('transaction list', () => {
     const user = await renderLoggedIn()
 
     const links = within(screen.getByRole('navigation', { name: 'Principal' })).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Início', 'Lançamentos', 'Categorias'])
+    expect(links.map((link) => link.textContent)).toEqual(['Início', 'Lançamentos', 'Fixos', 'Categorias'])
     await user.click(links[1])
 
     expect(await screen.findByRole('heading', { name: 'dezembro de 2026' })).toBeInTheDocument()
@@ -269,7 +271,7 @@ describe('settling', () => {
     routes['PUT /api/transactions/t2/settlement'] = () => Response.json({})
 
     await user.click(await screen.findByRole('button', { name: 'Marcar como recebido Salário de dezembro' }))
-    expect(screen.getByLabelText('Data do recebimento')).toHaveValue('2026-12-17')
+    expect(screen.getByLabelText('Data do recebimento')).toHaveValue('17/12/2026')
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     await waitFor(() => expect(bodiesOf('PUT /api/transactions/t2/settlement')).toEqual([{ settledOn: '2026-12-17' }]))
@@ -331,7 +333,7 @@ describe('settling', () => {
     await openSettlement(user)
 
     const date = screen.getByLabelText('Data do pagamento')
-    expect(date).toHaveValue('2026-12-17')
+    expect(date).toHaveValue('17/12/2026')
     expect(date).toHaveFocus()
     expect(countOf(SETTLE)).toBe(0)
   })
@@ -344,7 +346,7 @@ describe('settling', () => {
     }
     await openSettlement(user)
 
-    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '2026-12-14' } })
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '14/12/2026' } })
     await user.keyboard('{Enter}')
 
     expect(await within(row('Aluguel')).findByText('Pago em 14/12/2026')).toBeInTheDocument()
@@ -402,13 +404,13 @@ describe('settling', () => {
       return new Response(null, { status: 502 })
     }
     await openSettlement(user)
-    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '2026-12-14' } })
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '14/12/2026' } })
 
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar' })).toHaveFocus())
-    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('2026-12-14')
+    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('14/12/2026')
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -450,6 +452,213 @@ describe('settling', () => {
     }
 
     await settleRent(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Lançamento não encontrado.')
+    await waitFor(() => expect(screen.queryByText('Aluguel')).not.toBeInTheDocument())
+    expect(countOf(DECEMBER)).toBe(2)
+    expect(screen.getByRole('heading', { name: 'dezembro de 2026' })).toHaveFocus()
+  })
+})
+
+describe('occurrences of a recurring rule', () => {
+  const SKIP = 'PUT /api/transactions/t1/skip'
+  const UNSKIP = 'DELETE /api/transactions/t1/skip'
+  const SETTLE = 'PUT /api/transactions/t1/settlement'
+  const occurrence: Transaction = { ...rent, ruleId: 'r1' }
+  const skipped: Transaction = { ...occurrence, status: 'SKIPPED' }
+  const settled: Transaction = { ...occurrence, status: 'SETTLED', settledOn: '2026-12-10' }
+
+  // What the row offers, in order, without the description that each name ends with.
+  const buttons = () =>
+    within(row('Aluguel')).getAllByRole('button').map((button) => button.textContent)
+  const button = (name: string) => screen.getByRole('button', { name })
+
+  function answers(request: string, after: Transaction, response = () => Response.json(after)) {
+    routes[request] = async () => {
+      await blurWhileDisabled()
+      serves(DECEMBER, [after, pay])
+      return response()
+    }
+  }
+  const conflict = (detail: string) => () => Response.json({ detail }, { status: 409 })
+
+  it('is marked as fixed, unlike an ordinary transaction', async () => {
+    await openList([occurrence, pay])
+    await screen.findByText('Aluguel')
+
+    expect(within(row('Aluguel')).getByText('Fixo')).toBeInTheDocument()
+    expect(within(row('Salário de dezembro')).queryByText('Fixo')).not.toBeInTheDocument()
+  })
+
+  it('offers to skip only a pending occurrence', async () => {
+    await openList([
+      occurrence,
+      { ...settled, id: 't3', description: 'Internet' },
+      { ...rent, id: 't4', description: 'Padaria' },
+    ])
+    await screen.findByText('Aluguel')
+
+    expect(screen.getAllByRole('button', { name: /^Pular/ })).toEqual([button('Pular Aluguel')])
+  })
+
+  it('skips and reactivates, keeping the focus on the button', async () => {
+    const user = await openList([occurrence, pay])
+    answers(SKIP, skipped)
+    answers(UNSKIP, occurrence)
+
+    await user.click(await screen.findByRole('button', { name: 'Pular Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByText('Pulado')).toBeInTheDocument()
+    expect(within(row('Aluguel')).queryByText('Pendente')).not.toBeInTheDocument()
+    expect(buttons()).toEqual(['Reativar'])
+    await waitFor(() => expect(button('Reativar Aluguel')).toHaveFocus())
+    await user.click(button('Reativar Aluguel'))
+
+    expect(await within(row('Aluguel')).findByText('Pendente')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Pular', 'Marcar como pago'])
+    await waitFor(() => expect(button('Pular Aluguel')).toHaveFocus())
+    expect(countOf(SKIP)).toBe(1)
+    expect(countOf(UNSKIP)).toBe(1)
+  })
+
+  it('disables every button of the row while skipping', async () => {
+    const user = await openList([occurrence, pay])
+    const request = deferred()
+    routes[SKIP] = () => request.promise
+
+    await user.click(await screen.findByRole('button', { name: 'Pular Aluguel' }))
+
+    await waitFor(() => expect(button('Pular Aluguel')).toBeDisabled())
+    expect(button('Marcar como pago Aluguel')).toBeDisabled()
+    expect(button('Desfazer Salário de dezembro')).toBeEnabled()
+    serves(DECEMBER, [skipped, pay])
+    request.resolve(Response.json(skipped))
+    await waitFor(() => expect(button('Reativar Aluguel')).toBeEnabled())
+  })
+
+  it('cannot be skipped while it is being settled', async () => {
+    const user = await openList([occurrence, pay])
+    const request = deferred()
+    routes[SETTLE] = () => request.promise
+    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    await user.click(button('Confirmar'))
+
+    await waitFor(() => expect(button('Pular Aluguel')).toBeDisabled())
+    serves(DECEMBER, [settled, pay])
+    request.resolve(Response.json(settled))
+
+    await within(row('Aluguel')).findByText('Pago em 10/12/2026')
+    expect(buttons()).toEqual(['Desfazer'])
+  })
+
+  it('closes the date form when skipping, and it stays closed after reactivating', async () => {
+    const user = await openList([occurrence, pay])
+    const request = deferred()
+    routes[SKIP] = () => request.promise
+    answers(UNSKIP, occurrence)
+    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    expect(screen.getByLabelText('Data do pagamento')).toBeInTheDocument()
+
+    await user.click(button('Pular Aluguel'))
+
+    expect(screen.queryByLabelText('Data do pagamento')).not.toBeInTheDocument()
+    serves(DECEMBER, [skipped, pay])
+    request.resolve(Response.json(skipped))
+    await user.click(await screen.findByRole('button', { name: 'Reativar Aluguel' }))
+    await screen.findByRole('button', { name: 'Pular Aluguel' })
+    expect(screen.queryByLabelText('Data do pagamento')).not.toBeInTheDocument()
+  })
+
+  it('shows why it was not skipped and refreshes when it was settled elsewhere', async () => {
+    const user = await openList([occurrence, pay])
+    answers(SKIP, settled, conflict('Desfaça o pagamento ou recebimento antes de pular.'))
+
+    await user.click(await screen.findByRole('button', { name: 'Pular Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent(
+      'Desfaça o pagamento ou recebimento antes de pular.',
+    )
+    expect(within(row('Aluguel')).getByText('Pago em 10/12/2026')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Desfazer'])
+    await waitFor(() => expect(button('Desfazer Aluguel')).toHaveFocus())
+    expect(countOf(DECEMBER)).toBe(2)
+  })
+
+  it('shows why it was not settled and refreshes when it was skipped elsewhere', async () => {
+    const user = await openList([occurrence, pay])
+    answers(SETTLE, skipped, conflict('Reative o lançamento antes de quitá-lo.'))
+    answers(UNSKIP, occurrence)
+    await user.click(await screen.findByRole('button', { name: 'Marcar como pago Aluguel' }))
+    await user.click(button('Confirmar'))
+
+    expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent(
+      'Reative o lançamento antes de quitá-lo.',
+    )
+    expect(within(row('Aluguel')).getByText('Pulado')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Reativar'])
+    await waitFor(() => expect(button('Reativar Aluguel')).toHaveFocus())
+    await user.click(button('Reativar Aluguel'))
+
+    await waitFor(() => expect(button('Pular Aluguel')).toHaveFocus())
+    expect(screen.queryByLabelText('Data do pagamento')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows a failure to skip and gives the focus back', async () => {
+    const user = await openList([occurrence, pay])
+    answers(SKIP, occurrence, () => new Response(null, { status: 502 }))
+
+    await user.click(await screen.findByRole('button', { name: 'Pular Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
+    await waitFor(() => expect(button('Pular Aluguel')).toHaveFocus())
+    expect(countOf(DECEMBER)).toBe(1)
+  })
+
+  it('shows the values the month came back with', async () => {
+    const user = await openList([skipped, pay])
+    answers(UNSKIP, { ...occurrence, amount: '1800.00', dueOn: '2026-12-20' })
+
+    await user.click(await screen.findByRole('button', { name: 'Reativar Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByText(/R\$\s1\.800,00/)).toBeInTheDocument()
+    expect(within(row('Aluguel')).getByText('20/12/2026')).toBeInTheDocument()
+  })
+
+  it('shows a failure to reactivate and gives the focus back', async () => {
+    const user = await openList([skipped, pay])
+    answers(UNSKIP, skipped, () => new Response(null, { status: 502 }))
+
+    await user.click(await screen.findByRole('button', { name: 'Reativar Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
+    expect(within(row('Aluguel')).getByText('Pulado')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Reativar'])
+    await waitFor(() => expect(button('Reativar Aluguel')).toHaveFocus())
+    expect(countOf(DECEMBER)).toBe(1)
+  })
+
+  it('reactivates a skipped month left by a deleted rule, which cannot be skipped again', async () => {
+    const user = await openList([{ ...skipped, ruleId: null }, pay])
+    answers(UNSKIP, rent)
+
+    await user.click(await screen.findByRole('button', { name: 'Reativar Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByText('Pendente')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Marcar como pago'])
+    await waitFor(() => expect(button('Marcar como pago Aluguel')).toHaveFocus())
+    expect(countOf(UNSKIP)).toBe(1)
+  })
+
+  it('shows the API message and refreshes the list when it no longer exists', async () => {
+    const user = await openList([occurrence, pay])
+    routes[SKIP] = async () => {
+      await blurWhileDisabled()
+      serves(DECEMBER, [pay])
+      return Response.json({ detail: 'Lançamento não encontrado.' }, { status: 404 })
+    }
+
+    await user.click(await screen.findByRole('button', { name: 'Pular Aluguel' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Lançamento não encontrado.')
     await waitFor(() => expect(screen.queryByText('Aluguel')).not.toBeInTheDocument())

@@ -1,49 +1,37 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { ApiError } from '../../api/client'
-import { errorMessage, generalError } from '../../api/errorMessage'
 import { settleTransaction, unsettleTransaction, type Transaction } from '../../api/transactions'
-import { FormField } from '../../components/FormField'
-import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
-import { useRestoreFocus } from '../../components/useRestoreFocus'
-import { INVALID_DATE, today } from '../../lib/dates'
-import { isNotFound, useTransactionMutation } from './useTransactions'
+import { DateField } from '../../components/DateField'
+import { INVALID_DATE, parseDate, today } from '../../lib/dates'
+import type { StartWrite } from './TransactionRow'
 
 type Props = {
   transaction: Transaction
-  // The transaction no longer exists: its row goes away, so the page shows the message.
-  onMissing: (message: string) => void
+  busy: boolean
+  // Asks for the date. It is only shown while the transaction is pending.
+  formShown: boolean
+  refusedDate?: string
+  // Also forgets the last error of the row.
+  onFormShown: (shown: boolean) => void
+  onWrite: StartWrite
 }
 
-export function SettlementButton({ transaction, onMissing }: Props) {
+export function SettlementButton({ transaction, busy, formShown, refusedDate, onFormShown, onWrite }: Props) {
   const pending = transaction.status === 'PENDING'
   const income = transaction.category.type === 'INCOME'
-  const [choosing, setChoosing] = useState(false)
   const [dateError, setDateError] = useState<string>()
   const form = useRef<HTMLFormElement>(null)
-  // Settles on the given date; null undoes the settlement.
-  const change = useTransactionMutation(
-    (date: string | null) => (date ? settleTransaction(transaction.id, date) : unsettleTransaction(transaction.id)),
-    (error) => onMissing(errorMessage(error)),
-  )
-  const { ref: trigger, remember: rememberTrigger } = useRestoreFocus<HTMLButtonElement>(change.isPending)
-  const { ref: confirm, remember: rememberConfirm } = useRestoreFocus<HTMLButtonElement>(change.isPending)
-  // After the two above, so that a refused date takes the focus from the button.
-  useFocusFirstInvalid(form, change.error)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const confirm = useRef<HTMLButtonElement>(null)
 
-  const formShown = choosing && pending
   const action = pending ? (income ? 'Marcar como recebido' : 'Marcar como pago') : 'Desfazer'
-  const fieldErrors = change.error instanceof ApiError ? change.error.fieldErrors : {}
-  const general = isNotFound(change.error) ? undefined : generalError(change.error, formShown ? ['settledOn'] : [])
 
   useEffect(() => {
     if (formShown) form.current?.querySelector('input')?.focus()
   }, [formShown])
 
   function close() {
-    change.reset()
-    setDateError(undefined)
-    setChoosing(false)
+    onFormShown(false)
     trigger.current?.focus()
   }
 
@@ -51,35 +39,23 @@ export function SettlementButton({ transaction, onMissing }: Props) {
     if (formShown) {
       close()
     } else if (pending) {
-      change.reset()
       setDateError(undefined)
-      setChoosing(true)
+      onFormShown(true)
     } else {
-      setChoosing(false)
-      rememberTrigger()
-      change.mutate(null)
+      onFormShown(false)
+      onWrite(() => unsettleTransaction(transaction.id), trigger.current)
     }
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const date = String(new FormData(event.currentTarget).get('settledOn'))
-    // The browser gives an empty value for a half-typed date as well.
-    if (date === '') {
+    const date = parseDate(String(new FormData(event.currentTarget).get('settledOn')))
+    if (date === null) {
       setDateError(INVALID_DATE)
       event.currentTarget.querySelector('input')?.focus()
       return
     }
-    change.mutate(date, {
-      onSuccess: () => {
-        rememberTrigger()
-        setChoosing(false)
-      },
-      // After a 404 the page moves the focus to its title.
-      onError: (error) => {
-        if (!isNotFound(error)) rememberConfirm()
-      },
-    })
+    onWrite(() => settleTransaction(transaction.id, date), trigger.current, confirm.current)
   }
 
   return (
@@ -88,7 +64,7 @@ export function SettlementButton({ transaction, onMissing }: Props) {
         ref={trigger}
         variant="outline"
         size="sm"
-        disabled={change.isPending}
+        disabled={busy}
         aria-expanded={pending ? formShown : undefined}
         aria-label={`${action} ${transaction.description}`}
         onClick={handleTrigger}
@@ -103,22 +79,20 @@ export function SettlementButton({ transaction, onMissing }: Props) {
           onSubmit={handleSubmit}
           className="flex basis-full flex-col gap-3 rounded-lg border p-4"
         >
-          <FormField
+          <DateField
             label={income ? 'Data do recebimento' : 'Data do pagamento'}
             name="settledOn"
-            type="date"
             max={today()}
-            defaultValue={today()}
-            error={dateError ?? fieldErrors.settledOn}
-            onChange={() => setDateError(undefined)}
+            date={today()}
+            error={dateError ?? refusedDate}
+            onEdit={() => setDateError(undefined)}
           />
           <div className="flex flex-wrap gap-2">
-            <Button ref={confirm} type="submit" disabled={change.isPending}>Confirmar</Button>
-            <Button type="button" variant="outline" disabled={change.isPending} onClick={close}>Cancelar</Button>
+            <Button ref={confirm} type="submit" disabled={busy}>Confirmar</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={close}>Cancelar</Button>
           </div>
         </form>
       )}
-      {general && <p role="alert" className="basis-full text-red-700">{general}</p>}
     </>
   )
 }

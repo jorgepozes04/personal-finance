@@ -13,8 +13,10 @@ import com.personalfinance.category.dto.CreateCategoryRequest;
 import com.personalfinance.category.dto.UpdateCategoryRequest;
 import com.personalfinance.category.model.Category;
 import com.personalfinance.category.repository.CategoryRepository;
+import com.personalfinance.category.validation.CategoryMessages;
 import com.personalfinance.shared.database.Constraints;
 import com.personalfinance.shared.exception.ConflictException;
+import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
 
 @Service
@@ -47,6 +49,17 @@ public class CategoryService {
         var category = categories.findByIdAndUserId(id, userId).orElseThrow(() -> new NotFoundException(NOT_FOUND));
         category.update(request.name(), request.color(), request.archived());
         return save(category);
+    }
+
+    /** The category must be the user's own, and not archived unless it is {@code current}, which may be null. */
+    public Category requireUsable(UUID userId, UUID categoryId, Category current) {
+        var category = categories.findByIdAndUserId(categoryId, userId)
+                .orElseThrow(() -> new InvalidFieldException("categoryId", CategoryMessages.REQUIRED));
+        var alreadyUsed = current != null && current.getId().equals(category.getId());
+        if (category.isArchived() && !alreadyUsed) {
+            throw new InvalidFieldException("categoryId", CategoryMessages.ARCHIVED);
+        }
+        return category;
     }
 
     /** The unique index is the only duplicate check, so concurrent requests are safe too. */

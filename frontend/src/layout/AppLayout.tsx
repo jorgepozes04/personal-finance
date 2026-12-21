@@ -35,9 +35,10 @@ export function AppLayout() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <p className="font-semibold">Personal Finance</p>
           <nav aria-label="Principal">
-            <ul className="flex gap-4">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
               <li><NavItem to="/" end>Início</NavItem></li>
               <li><NavItem to="/lancamentos">Lançamentos</NavItem></li>
+              <li><NavItem to="/fixos">Fixos</NavItem></li>
               <li><NavItem to="/categorias">Categorias</NavItem></li>
             </ul>
           </nav>

@@ -4,11 +4,11 @@ import java.time.LocalDate;
 
 import jakarta.validation.constraints.NotNull;
 
-import com.personalfinance.transaction.validation.SupportedDate;
-import com.personalfinance.transaction.validation.TransactionMessages;
+import com.personalfinance.shared.validation.FieldMessages;
+import com.personalfinance.shared.validation.SupportedDate;
 
 public record SettlementRequest(
-        @NotNull(message = TransactionMessages.DATE)
+        @NotNull(message = FieldMessages.DATE)
         @SupportedDate
         LocalDate settledOn) {
 }

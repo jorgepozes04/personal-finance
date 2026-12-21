@@ -4,7 +4,7 @@
 
 Aplicação web de controle financeiro pessoal: entradas, saídas, despesas fixas, cartão de crédito com parcelas e dashboards.
 
-**Situação:** em desenvolvimento. A fundação, o acesso e os lançamentos estão prontos: API, banco, CI, cadastro, login, categorias e lançamentos de entradas e saídas. Lançamentos fixos, cartão de crédito e dashboards vêm nas próximas etapas.
+**Situação:** em desenvolvimento. A fundação, o acesso, os lançamentos e os fixos estão prontos: API, banco, CI, cadastro, login, categorias, lançamentos de entradas e saídas e lançamentos fixos. Cartão de crédito e dashboards vêm nas próximas etapas.
 
 ## Tecnologias
 
@@ -47,7 +47,12 @@ Se a porta 5432 estiver ocupada, copie `.env.example` para `.env` e altere `POST
 ## O que já funciona
 
 - **Categorias** (`/categorias`): toda conta nova começa com nove categorias, de entrada e de saída. Você cria categorias, edita nome e cor, arquiva e restaura. Elas nunca são excluídas, para que os lançamentos antigos mantenham a sua. O tipo não muda depois de criada, e o nome é único por tipo, mesmo entre as arquivadas.
-- **Lançamentos** (`/lancamentos`): a lista mostra um mês por vez, pelo vencimento, com botões para o mês anterior e o próximo; o mês escolhido fica na URL. Você registra uma entrada ou uma saída com descrição, valor (como `1.234,56`), vencimento e categoria, e pode marcá-la como já recebida ou paga. Na lista, "Marcar como pago" ou "Marcar como recebido" pede a data, já preenchida com a de hoje, e quita o lançamento; "Desfazer" volta a pendente. Cada lançamento pode ser editado e excluído, com confirmação.
+- **Lançamentos** (`/lancamentos`): a lista mostra um mês por vez, pelo vencimento, com botões para o mês anterior e o próximo; o mês escolhido fica na URL. Você registra uma entrada ou uma saída com descrição, valor, vencimento e categoria (no valor, digite só os números: `123456` vira `1.234,56`; as datas são sempre dd/mm/aaaa, digitadas ou escolhidas no calendário), e pode marcá-la como já recebida ou paga. Na lista, "Marcar como pago" ou "Marcar como recebido" pede a data, já preenchida com a de hoje, e quita o lançamento; "Desfazer" volta a pendente. Cada lançamento pode ser editado e excluído, com confirmação; os que vêm de um fixo são pulados em vez de excluídos.
+- **Fixos** (`/fixos`): você cadastra uma vez o que se repete todo mês, como salário ou aluguel, com valor, vencimento, início e, se quiser, fim. Do vencimento, só o dia conta: ele se repete todo mês. Em meses mais curtos, o dia 31 vira o último dia. Os lançamentos do mês atual e dos 11 seguintes aparecem em `/lancamentos` como pendentes, e os próximos são criados com o passar dos meses.
+  - **Ajustar um mês:** edite o lançamento daquele mês. A mudança vale só para ele, e o fixo não o altera mais.
+  - **Pular um mês:** use "Pular" na lista. O lançamento fica como "Pulado", e "Reativar" volta a pendente. Do mês atual em diante, ele volta com os dados atuais do fixo; se foi ajustado, se é de um mês passado ou se o fixo não vale mais para aquele mês, volta como estava.
+  - **Mudar o fixo:** a edição vale para os lançamentos pendentes do mês atual em diante. Os pagos, pulados e ajustados não mudam.
+  - **Encerrar ou excluir:** para encerrar um fixo, preencha o fim. Excluir remove também os lançamentos pendentes e pulados do mês atual em diante, até os ajustados; os demais ficam como lançamentos comuns.
 - Cada pessoa vê apenas os próprios dados.
 
 ## Testes
@@ -93,6 +98,7 @@ auth/          cadastro, login e segurança
 user/          usuários
 category/      categorias
 transaction/   lançamentos
+recurrence/    lançamentos fixos e criação dos lançamentos de cada mês
   controller/  rotas HTTP
   service/     regras de negócio
   repository/  acesso ao banco
@@ -117,7 +123,7 @@ lib/           datas, dinheiro e utilitários
 - [x] Etapa 0: fundação
 - [x] Etapa 1: cadastro e login
 - [x] Etapa 2: categorias e lançamentos
-- [ ] Etapa 3: lançamentos fixos
+- [x] Etapa 3: lançamentos fixos
 - [ ] Etapa 4: cartão de crédito e faturas
 - [ ] Etapa 5: dashboard
 - [ ] Etapa 6: versão 1.0

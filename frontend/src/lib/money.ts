@@ -1,3 +1,5 @@
+export const INVALID_AMOUNT = 'Informe um valor válido, como 1.234,56.'
+
 const WITH_COMMA = /^(?:[1-9]\d{0,2}(?:\.\d{3})+|\d+),(\d{1,2})$/
 const THOUSANDS = /^[1-9]\d{0,2}(?:\.\d{3})+$/
 const WITH_DOT = /^\d+\.\d{1,2}$/
@@ -22,6 +24,19 @@ export function formatAmount(amount: string): string {
   return currency.format(amount as `${number}`)
 }
 
+// Up to 9.999.999.999,99, the largest amount the API accepts.
+export const MAX_AMOUNT_DIGITS = 12
+
+// Reads only the digits, the last two being the cents, and adds the separators. Digits beyond
+// the limit are dropped, and a text without an amount is empty.
+export function maskAmount(text: string): string {
+  const digits = text.replace(/\D/g, '').replace(/^0+/, '').slice(0, MAX_AMOUNT_DIGITS)
+  if (digits === '') return ''
+  const padded = digits.padStart(3, '0')
+  return `${padded.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, '.')},${padded.slice(-2)}`
+}
+
 export function toAmountInput(amount: string): string {
-  return amount.replace('.', ',')
+  const [whole, cents = ''] = amount.split('.')
+  return `${whole.replace(/\B(?=(\d{3})+$)/g, '.')},${cents.padEnd(2, '0')}`
 }

@@ -1,5 +1,39 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addMonths, currentMonth, formatDate, formatMonth, isMonth, today } from './dates'
+import {
+  addMonths,
+  currentMonth,
+  firstDueDate,
+  formatDate,
+  formatMonth,
+  formatPeriod,
+  isMonth,
+  maskDate,
+  nextDateWithDay,
+  parseDate,
+  today,
+} from './dates'
+
+describe('nextDateWithDay', () => {
+  it.each([
+    ['2026-12', 5, '2026-12-05'],
+    ['2027-02', 31, '2027-03-31'],
+    ['2027-02', 29, '2027-03-29'],
+    ['2028-02', 29, '2028-02-29'],
+  ])('from %s, day %i is %s', (month, day, date) => {
+    expect(nextDateWithDay(month, day)).toBe(date)
+  })
+})
+
+describe('firstDueDate', () => {
+  it.each([
+    [5, '2026-12-21', '2027-01-05'],
+    [21, '2026-12-21', '2026-12-21'],
+    [31, '2027-02-01', '2027-02-28'],
+    [31, '2028-02-01', '2028-02-29'],
+  ])('day %i starting on %s is first due on %s', (day, start, date) => {
+    expect(firstDueDate(day, start)).toBe(date)
+  })
+})
 
 describe('the local day', () => {
   beforeEach(() => {
@@ -57,9 +91,45 @@ describe('months', () => {
   })
 })
 
+describe('parseDate', () => {
+  it.each([
+    ['05/12/2026', '2026-12-05'],
+    ['5/1/2027', '2027-01-05'],
+    [' 29/02/2028 ', '2028-02-29'],
+  ])('reads %j as %s', (text, date) => {
+    expect(parseDate(text)).toBe(date)
+  })
+
+  it.each(['', '05/12', '05/12/26', '29/02/2027', '31/04/2027', '00/01/2027', '12/31/2026', '2026-12-05'])(
+    'refuses %j',
+    (text) => {
+      expect(parseDate(text)).toBeNull()
+    },
+  )
+})
+
+describe('maskDate', () => {
+  it.each([
+    ['0', '0'],
+    ['051', '05/1'],
+    ['05122', '05/12/2'],
+    ['5/', '05/'],
+    ['05/1/', '05/01/'],
+    ['051220267', '05/12/2026'],
+    ['ab', ''],
+  ])('%j becomes %j', (text, masked) => {
+    expect(maskDate(text)).toBe(masked)
+  })
+})
+
 describe('formatting', () => {
   it('writes dates and months in Portuguese', () => {
     expect(formatDate('2026-12-05')).toBe('05/12/2026')
     expect(formatMonth('2026-12')).toBe('dezembro de 2026')
+  })
+
+  it('writes a period with or without an end', () => {
+    expect(formatPeriod('2026-12-21', null)).toBe('Desde 21/12/2026')
+    expect(formatPeriod('2026-12-21', '2027-06-30')).toBe('De 21/12/2026 a 30/06/2027')
   })
 })

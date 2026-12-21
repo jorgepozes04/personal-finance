@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Category } from '../../api/categories'
 import type { Transaction } from '../../api/transactions'
@@ -28,6 +28,7 @@ const rent: Transaction = {
   settledOn: null,
   status: 'PENDING',
   category: housing,
+  ruleId: null,
 }
 
 const CATEGORIES = 'GET /api/categories'
@@ -102,7 +103,7 @@ describe('creating a transaction', () => {
     const user = await openNew()
     await fill(user, 'Mercado do mês', '1.234,56')
     await user.clear(screen.getByLabelText('Vencimento'))
-    await user.type(screen.getByLabelText('Vencimento'), '2027-01-15')
+    await user.type(screen.getByLabelText('Vencimento'), '15/01/2027')
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Mercado')
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -118,24 +119,24 @@ describe('creating a transaction', () => {
   it('defaults the due date to today', async () => {
     await openNew()
 
-    expect(screen.getByLabelText('Vencimento')).toHaveValue('2026-12-17')
+    expect(screen.getByLabelText('Vencimento')).toHaveValue('17/12/2026')
   })
 
   it('also sends the settlement date when it was already paid, defaulting to today', async () => {
     routes['GET /api/transactions?month=2026-12'] = () => Response.json([])
     routes[CREATE] = () => Response.json({ ...rent }, { status: 201 })
     const user = await openNew()
-    await fill(user, 'Aluguel', '1500')
+    await fill(user, 'Aluguel', '150000')
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
 
     await user.click(screen.getByRole('checkbox', { name: 'Já foi pago' }))
-    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('2026-12-17')
+    expect(screen.getByLabelText('Data do pagamento')).toHaveValue('17/12/2026')
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(bodiesOf(CREATE)).toHaveLength(1))
     expect(bodiesOf(CREATE)[0]).toEqual({
       description: 'Aluguel',
-      amount: '1500',
+      amount: '1500.00',
       dueOn: '2026-12-17',
       categoryId: 'c2',
       settledOn: '2026-12-17',
@@ -144,7 +145,7 @@ describe('creating a transaction', () => {
 
   it('refuses an empty payment date without sending anything', async () => {
     const user = await openNew()
-    await fill(user, 'Aluguel', '1500')
+    await fill(user, 'Aluguel', '150000')
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
     await user.click(screen.getByRole('checkbox', { name: 'Já foi pago' }))
     await user.clear(screen.getByLabelText('Data do pagamento'))
@@ -155,8 +156,21 @@ describe('creating a transaction', () => {
     expect(screen.getByLabelText('Data do pagamento')).toHaveAccessibleDescription('Informe uma data válida.')
     expect(screen.getByLabelText('Data do pagamento')).toHaveFocus()
     expect(countOf(CREATE)).toBe(0)
-    await user.type(screen.getByLabelText('Data do pagamento'), '2026-12-16')
+    await user.type(screen.getByLabelText('Data do pagamento'), '16/12/2026')
     expect(screen.queryByText('Informe uma data válida.')).not.toBeInTheDocument()
+  })
+
+  it.each(['', '31/02/2027'])('refuses %j as the due date without sending anything', async (due) => {
+    const user = await openNew()
+    await fill(user, 'Aluguel', '150000')
+    await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
+    fireEvent.change(screen.getByLabelText('Vencimento'), { target: { value: due } })
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(screen.getByLabelText('Vencimento')).toHaveAccessibleDescription('Informe uma data válida.')
+    expect(screen.getByLabelText('Vencimento')).toHaveFocus()
+    expect(countOf(CREATE)).toBe(0)
   })
 
   it('focuses the amount first when the payment date is invalid too', async () => {
@@ -185,7 +199,7 @@ describe('creating a transaction', () => {
 
   it('refuses an invalid amount without sending anything', async () => {
     const user = await openNew()
-    await fill(user, 'Aluguel', '12,345')
+    await fill(user, 'Aluguel', '0')
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -276,8 +290,8 @@ describe('editing a transaction', () => {
 
     expect(screen.getByLabelText('Tipo')).toHaveValue('EXPENSE')
     expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel')
-    expect(screen.getByLabelText('Valor')).toHaveValue('1500,00')
-    expect(screen.getByLabelText('Vencimento')).toHaveValue('2026-12-05')
+    expect(screen.getByLabelText('Valor')).toHaveValue('1.500,00')
+    expect(screen.getByLabelText('Vencimento')).toHaveValue('05/12/2026')
     expect(screen.getByLabelText('Categoria')).toHaveValue('c2')
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
@@ -343,15 +357,15 @@ describe('editing a transaction', () => {
     routes['GET /api/transactions?month=2026-11'] = () => Response.json([])
     const user = await openEdit()
     await user.clear(screen.getByLabelText('Valor'))
-    await user.type(screen.getByLabelText('Valor'), '1.600,5')
+    await user.type(screen.getByLabelText('Valor'), '160050')
     await user.clear(screen.getByLabelText('Vencimento'))
-    await user.type(screen.getByLabelText('Vencimento'), '2026-11-30')
+    await user.type(screen.getByLabelText('Vencimento'), '30/11/2026')
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(location()).toBe('/lancamentos?mes=2026-11'))
     expect(bodiesOf(SAVE)).toEqual([
-      { description: 'Aluguel', amount: '1600.5', dueOn: '2026-11-30', categoryId: 'c2' },
+      { description: 'Aluguel', amount: '1600.50', dueOn: '2026-11-30', categoryId: 'c2' },
     ])
   })
 
@@ -425,6 +439,22 @@ describe('editing a transaction', () => {
 
     expect(screen.getByText('Excluir este lançamento?')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it.each(['PENDING', 'SETTLED', 'SKIPPED'] as const)('points a %s occurrence to its rule, and does not delete it', async (situation) => {
+    await openEdit({ ...rent, ruleId: 'r1', status: situation, settledOn: situation === 'SETTLED' ? '2026-12-05' : null })
+
+    expect(screen.getByText(/Este lançamento vem de um fixo. A mudança vale só para ele./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver o fixo' })).toHaveAttribute('href', '/fixos/r1')
+    expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
+  })
+
+  it('does not mention a rule on an ordinary transaction', async () => {
+    await openEdit()
+
+    expect(screen.queryByText(/vem de um fixo/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver o fixo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Excluir' })).toBeInTheDocument()
   })
 
   it('says when the transaction does not exist, with a way back', async () => {

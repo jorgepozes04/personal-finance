@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatAmount, parseAmount, toAmountInput } from './money'
+import { formatAmount, maskAmount, parseAmount, toAmountInput } from './money'
 
 describe('parseAmount', () => {
   it.each([
@@ -31,7 +31,29 @@ describe('formatAmount', () => {
 })
 
 describe('toAmountInput', () => {
-  it('uses the decimal comma and keeps the zeros', () => {
-    expect(toAmountInput('1234.50')).toBe('1234,50')
+  it.each([
+    ['1234.50', '1.234,50'],
+    ['0.05', '0,05'],
+    ['10', '10,00'],
+    ['12.5', '12,50'],
+    ['9999999999.99', '9.999.999.999,99'],
+  ])('shows %j as %j', (amount, text) => {
+    expect(toAmountInput(amount)).toBe(text)
+  })
+})
+
+describe('maskAmount', () => {
+  it.each([
+    ['5', '0,05'],
+    ['50', '0,50'],
+    ['1234', '12,34'],
+    ['123456', '1.234,56'],
+    ['1.234,567', '12.345,67'],
+    ['0,0', ''],
+    ['', ''],
+    ['abc', ''],
+    ['9999999999991', '9.999.999.999,99'],
+  ])('turns %j into %j', (text, masked) => {
+    expect(maskAmount(text)).toBe(masked)
   })
 })

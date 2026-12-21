@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react'
+import { useId, useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import type { Category } from '../../api/categories'
-import { ApiError } from '../../api/client'
+import { ApiError, isNotFound } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import {
   createTransaction,
@@ -11,19 +11,20 @@ import {
   type CreateTransactionInput,
   type Transaction,
 } from '../../api/transactions'
+import { AmountField } from '../../components/AmountField'
+import { DateField } from '../../components/DateField'
+import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
-import { SelectField } from '../../components/SelectField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
-import { useRestoreFocus } from '../../components/useRestoreFocus'
-import { currentMonth, INVALID_DATE, today } from '../../lib/dates'
-import { parseAmount, toAmountInput } from '../../lib/money'
-import { useCategories } from '../categories/useCategories'
+import { currentMonth, INVALID_DATE, parseDate, today } from '../../lib/dates'
+import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
+import { CategoryChoice } from '../categories/CategoryChoice'
+import { TypeChoice } from '../categories/TypeChoice'
+import { categoryOptions, useCategories } from '../categories/useCategories'
 import { monthPath } from './paths'
-import { isNotFound, useTransaction, useTransactionMutation } from './useTransactions'
+import { useTransaction, useTransactionMutation } from './useTransactions'
 
 type Kind = Category['type']
-
-const INVALID_AMOUNT = 'Informe um valor válido, como 1.234,56.'
 
 function BackLink({ to }: { to: string }) {
   return (
@@ -33,105 +34,15 @@ function BackLink({ to }: { to: string }) {
   )
 }
 
-// Active categories of the type, plus the one the transaction already uses even if archived.
-function categoryOptions(categories: Category[], kind: Kind, current?: Category) {
-  return categories.filter(
-    (category) => category.type === kind && (!category.archived || category.id === current?.id),
-  )
-}
-
-type ChoiceProps = {
-  categories: ReturnType<typeof useCategories>
-  kind: Kind
-  current?: Category
-  value: string
-  error?: string
-  onChange: (id: string) => void
-}
-
-function CategoryChoice({ categories, kind, current, value, error, onChange }: ChoiceProps) {
-  if (categories.isPending) return <p role="status">Carregando categorias...</p>
-  if (categories.isError) {
-    return (
-      <div className="flex flex-col items-start gap-2">
-        <p role="alert">Não foi possível carregar as categorias.</p>
-        <Button type="button" variant="outline" onClick={() => void categories.refetch()}>
-          Tentar novamente
-        </Button>
-      </div>
-    )
-  }
-  const options = categoryOptions(categories.data, kind, current)
-  if (options.length === 0) {
-    return (
-      <p>
-        Não há categoria de {kind === 'INCOME' ? 'entrada' : 'saída'} ativa.{' '}
-        <Link to="/categorias" className="underline underline-offset-4">Cadastrar categoria</Link>
-      </p>
-    )
-  }
-  return (
-    <SelectField label="Categoria" name="categoryId" value={value} error={error} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Escolha uma categoria</option>
-      {options.map((category) => (
-        <option key={category.id} value={category.id}>
-          {category.name}
-          {category.archived ? ' (arquivada)' : ''}
-        </option>
-      ))}
-    </SelectField>
-  )
-}
-
-function DeleteSection({ transaction }: { transaction: Transaction }) {
+function DeleteTransaction({ transaction }: { transaction: Transaction }) {
   const navigate = useNavigate()
-  const [confirming, setConfirming] = useState(false)
   const remove = useTransactionMutation(() => deleteTransaction(transaction.id))
-  const open = useRef<HTMLButtonElement>(null)
-  const cancel = useRef<HTMLButtonElement>(null)
-  const { ref: confirm, remember } = useRestoreFocus<HTMLButtonElement>(remove.isPending)
-
-  useEffect(() => {
-    if (confirming) cancel.current?.focus()
-  }, [confirming])
-
-  function handleCancel() {
-    remove.reset()
-    setConfirming(false)
-    open.current?.focus()
-  }
-
   return (
-    <section aria-label="Excluir" className="flex flex-col items-start gap-3 border-t pt-4">
-      <Button ref={open} type="button" variant="destructive" onClick={() => setConfirming(true)}>
-        Excluir
-      </Button>
-      {confirming && (
-        <div className="flex flex-col gap-3 rounded-lg border p-4">
-          <p>Excluir este lançamento?</p>
-          {remove.isError && <p role="alert" className="text-red-700">{errorMessage(remove.error)}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              ref={confirm}
-              type="button"
-              variant="destructive"
-              disabled={remove.isPending}
-              onClick={() => {
-                remember()
-                remove.mutate(undefined, {
-                  onSuccess: () => navigate(monthPath(transaction.dueOn.slice(0, 7))),
-                })
-              }}
-            >
-              Confirmar exclusão
-            </Button>
-            <Button ref={cancel} type="button" variant="outline" disabled={remove.isPending} onClick={handleCancel}>
-              Cancelar
-            </Button>
-          </div>
-        </div>
-      )}
-    </section>
+    <DeleteSection
+      question="Excluir este lançamento?"
+      onDelete={() => remove.mutateAsync(undefined)}
+      onDeleted={() => navigate(monthPath(transaction.dueOn.slice(0, 7)))}
+    />
   )
 }
 
@@ -144,6 +55,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
   const [categoryId, setCategoryId] = useState(transaction?.category.id ?? '')
   const [paid, setPaid] = useState(false)
   const [amountError, setAmountError] = useState<string>()
+  const [dueOnError, setDueOnError] = useState<string>()
   const [settledOnError, setSettledOnError] = useState<string>()
   const save = useTransactionMutation((input: CreateTransactionInput) =>
     transaction
@@ -174,17 +86,17 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const amount = parseAmount(String(data.get('amount')))
-    const settledOn = String(data.get('settledOn') ?? '')
-    // The browser gives an empty value for a half-typed date as well.
-    const settledOnMissing = paid && settledOn === ''
+    const dueOn = parseDate(String(data.get('dueOn')))
+    const settledOn = parseDate(String(data.get('settledOn') ?? ''))
+    const settledOnMissing = paid && settledOn === null
     setAmountError(amount === null ? INVALID_AMOUNT : undefined)
+    setDueOnError(dueOn === null ? INVALID_DATE : undefined)
     setSettledOnError(settledOnMissing ? INVALID_DATE : undefined)
-    if (amount === null || settledOnMissing) {
-      const first = amount === null ? 'amount' : 'settledOn'
+    if (amount === null || dueOn === null || settledOnMissing) {
+      const first = amount === null ? 'amount' : dueOn === null ? 'dueOn' : 'settledOn'
       event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
       return
     }
-    const dueOn = String(data.get('dueOn'))
     const input: CreateTransactionInput = {
       description: String(data.get('description')),
       amount,
@@ -192,7 +104,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
       categoryId,
     }
     // A pending transaction has no settlement date at all; null would not mean the same.
-    if (paid) input.settledOn = settledOn
+    if (paid && settledOn !== null) input.settledOn = settledOn
     save.mutate(input, { onSuccess: () => navigate(monthPath(dueOn.slice(0, 7))) })
   }
 
@@ -202,6 +114,14 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
         <h1 className="text-2xl font-semibold">{transaction ? 'Editar lançamento' : 'Novo lançamento'}</h1>
         <BackLink to={monthPath(month)} />
       </div>
+      {transaction?.ruleId && (
+        <p>
+          Este lançamento vem de um fixo. A mudança vale só para ele.{' '}
+          <Link to={`/fixos/${transaction.ruleId}`} className="underline underline-offset-4">
+            Ver o fixo
+          </Link>
+        </p>
+      )}
       <form
         ref={formRef}
         noValidate
@@ -209,10 +129,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
         {general && <p role="alert" className="text-red-700">{general}</p>}
-        <SelectField label="Tipo" name="kind" value={kind} onChange={(e) => handleKind(e.target.value as Kind)}>
-          <option value="EXPENSE">Saída</option>
-          <option value="INCOME">Entrada</option>
-        </SelectField>
+        <TypeChoice value={kind} onChange={handleKind} />
         <FormField
           label="Descrição"
           name="description"
@@ -220,22 +137,19 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
           defaultValue={transaction?.description}
           error={fieldErrors.description}
         />
-        <FormField
+        <AmountField
           label="Valor"
           name="amount"
-          inputMode="decimal"
-          autoComplete="off"
-          hint="Por exemplo, 1.234,56"
-          defaultValue={transaction ? toAmountInput(transaction.amount) : undefined}
+          amount={transaction?.amount}
           error={fieldErrors.amount ?? amountError}
-          onChange={() => setAmountError(undefined)}
+          onEdit={() => setAmountError(undefined)}
         />
-        <FormField
+        <DateField
           label="Vencimento"
           name="dueOn"
-          type="date"
-          defaultValue={transaction?.dueOn ?? today()}
-          error={fieldErrors.dueOn}
+          date={transaction?.dueOn ?? today()}
+          error={dueOnError ?? fieldErrors.dueOn}
+          onEdit={() => setDueOnError(undefined)}
         />
         <CategoryChoice
           categories={categories}
@@ -261,20 +175,19 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
               <label htmlFor={checkboxId}>{income ? 'Já foi recebido' : 'Já foi pago'}</label>
             </div>
             {paid && (
-              <FormField
+              <DateField
                 label={income ? 'Data do recebimento' : 'Data do pagamento'}
                 name="settledOn"
-                type="date"
-                defaultValue={today()}
+                date={today()}
                 error={settledOnError ?? fieldErrors.settledOn}
-                onChange={() => setSettledOnError(undefined)}
+                onEdit={() => setSettledOnError(undefined)}
               />
             )}
           </>
         )}
         <Button type="submit" disabled={save.isPending || !categories.isSuccess}>Salvar</Button>
       </form>
-      {transaction && <DeleteSection transaction={transaction} />}
+      {transaction && !transaction.ruleId && <DeleteTransaction transaction={transaction} />}
     </div>
   )
 }

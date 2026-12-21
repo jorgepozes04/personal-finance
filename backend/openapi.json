@@ -135,6 +135,133 @@
         "tags" : [ "category-controller" ]
       }
     },
+    "/api/recurring-rules" : {
+      "get" : {
+        "operationId" : "listRecurringRules",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RecurringRuleResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "recurring-rule-controller" ]
+      },
+      "post" : {
+        "operationId" : "createRecurringRule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecurringRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringRuleResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "recurring-rule-controller" ]
+      }
+    },
+    "/api/recurring-rules/{id}" : {
+      "delete" : {
+        "operationId" : "deleteRecurringRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "recurring-rule-controller" ]
+      },
+      "get" : {
+        "operationId" : "getRecurringRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringRuleResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "recurring-rule-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateRecurringRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecurringRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringRuleResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "recurring-rule-controller" ]
+      }
+    },
     "/api/transactions" : {
       "get" : {
         "operationId" : "listTransactions",
@@ -331,6 +458,58 @@
         },
         "tags" : [ "transaction-controller" ]
       }
+    },
+    "/api/transactions/{id}/skip" : {
+      "delete" : {
+        "operationId" : "reactivateTransaction",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "occurrence-controller" ]
+      },
+      "put" : {
+        "operationId" : "skipTransaction",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "transaction-controller" ]
+      }
     }
   },
   "components" : {
@@ -405,6 +584,70 @@
         },
         "required" : [ "amount", "categoryId", "description", "dueOn" ]
       },
+      "RecurringRuleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "dayOfMonth" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 31,
+            "minimum" : 1
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cc}]*"
+          },
+          "endsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "amount", "categoryId", "dayOfMonth", "description", "startsOn" ]
+      },
+      "RecurringRuleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "category" : {
+            "$ref" : "#/components/schemas/CategoryResponse"
+          },
+          "dayOfMonth" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "endsOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "amount", "category", "dayOfMonth", "description", "endsOn", "id", "startsOn" ]
+      },
       "RegisterRequest" : {
         "type" : "object",
         "properties" : {
@@ -458,16 +701,20 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "ruleId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
           "settledOn" : {
             "type" : [ "string", "null" ],
             "format" : "date"
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "PENDING", "SETTLED" ]
+            "enum" : [ "PENDING", "SETTLED", "SKIPPED" ]
           }
         },
-        "required" : [ "amount", "category", "description", "dueOn", "id", "settledOn", "status" ]
+        "required" : [ "amount", "category", "description", "dueOn", "id", "ruleId", "settledOn", "status" ]
       },
       "UpdateCategoryRequest" : {
         "type" : "object",

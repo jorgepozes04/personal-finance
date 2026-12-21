@@ -1,4 +1,4 @@
-package com.personalfinance.transaction.validation;
+package com.personalfinance.shared.validation;
 
 import java.time.LocalDate;
 import java.time.YearMonth;

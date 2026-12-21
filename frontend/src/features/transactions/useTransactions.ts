@@ -1,10 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError } from '../../api/client'
+import { ApiError, isNotFound } from '../../api/client'
 import { fetchTransaction, fetchTransactions } from '../../api/transactions'
-
-export function isNotFound(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404
-}
 
 // The screens offer their own "Tentar novamente".
 export function useTransactions(month: string) {
@@ -39,11 +35,13 @@ export function useTransactionMutation<TInput>(
   return useMutation({
     mutationFn: save,
     onSuccess: refresh,
-    // A 404 means the transaction is already gone, so what is on screen is outdated.
+    // A 404 means the transaction is already gone and a 409 that its state is another one, so
+    // what is on screen is outdated.
     onError: async (error) => {
-      if (!isNotFound(error)) return
+      const missing = isNotFound(error)
+      if (!missing && !(error instanceof ApiError && error.status === 409)) return
       await refresh()
-      onMissing?.(error)
+      if (missing) onMissing?.(error)
     },
   })
 }

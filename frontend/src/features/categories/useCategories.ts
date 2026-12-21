@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchCategories } from '../../api/categories'
+import { fetchCategories, type Category } from '../../api/categories'
 
 export const CATEGORIES_KEY = ['categories']
 
-// Transactions carry their category, so they are stale whenever a category changes.
-const STALE_AFTER_CHANGE = [CATEGORIES_KEY, ['transactions'], ['transaction']]
+// Transactions and recurring rules carry their category, so they are stale whenever a category changes.
+const STALE_AFTER_CHANGE = [CATEGORIES_KEY, ['transactions'], ['transaction'], ['recurring-rules'], ['recurring-rule']]
 
 export function useCategories() {
   // The screen offers its own "Tentar novamente".
@@ -19,4 +19,11 @@ export function useCategoryMutation<TInput>(save: (input: TInput) => Promise<unk
     onSuccess: () =>
       Promise.all(STALE_AFTER_CHANGE.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
   })
+}
+
+// Active categories of the type, plus the one the record already uses even if archived.
+export function categoryOptions(categories: Category[], kind: Category['type'], current?: Category) {
+  return categories.filter(
+    (category) => category.type === kind && (!category.archived || category.id === current?.id),
+  )
 }
