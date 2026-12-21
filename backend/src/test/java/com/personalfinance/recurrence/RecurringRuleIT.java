@@ -229,6 +229,8 @@ class RecurringRuleIT {
         assertThat(anonymous.get(RULES).statusCode()).isEqualTo(401);
         assertThat(anonymous.get(RULES + "/" + UUID.randomUUID()).statusCode()).isEqualTo(401);
         assertThat(anonymous.postJson(RULES, "{}").statusCode()).isEqualTo(401);
+        assertThat(anonymous.putJson(RULES + "/" + UUID.randomUUID(), "{}").statusCode()).isEqualTo(401);
+        assertThat(anonymous.delete(RULES + "/" + UUID.randomUUID()).statusCode()).isEqualTo(401);
     }
 
     @Test

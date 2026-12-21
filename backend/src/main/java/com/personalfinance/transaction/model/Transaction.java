@@ -104,10 +104,19 @@ public class Transaction {
                 || this.amount.compareTo(newAmount) != 0 || !this.dueOn.equals(dueOn))) {
             adjusted = true;
         }
+        assign(category, description, newAmount, dueOn);
+    }
+
+    /** Gives an occurrence the new values of its rule, without marking it as adjusted. */
+    public void followRule(Category category, String description, BigDecimal amount, LocalDate dueOn) {
+        assign(category, description, amount, dueOn);
+    }
+
+    private void assign(Category category, String description, BigDecimal amount, LocalDate dueOn) {
         this.category = category;
         this.type = category.getType();
         this.description = description;
-        this.amount = newAmount;
+        this.amount = amount;
         this.dueOn = dueOn;
     }
 

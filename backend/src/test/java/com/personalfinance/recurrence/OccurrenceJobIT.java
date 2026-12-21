@@ -1,5 +1,6 @@
 package com.personalfinance.recurrence;
 
+import static com.personalfinance.RowLock.awaitWaiters;
 import static com.personalfinance.recurrence.RecurrenceTestSupport.RULES;
 import static com.personalfinance.recurrence.RecurrenceTestSupport.body;
 import static com.personalfinance.recurrence.RecurrenceTestSupport.create;
@@ -42,6 +43,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import com.personalfinance.ApiClient;
 import com.personalfinance.MutableClock;
+import com.personalfinance.RowLock;
 import com.personalfinance.TestcontainersConfiguration;
 import com.personalfinance.recurrence.service.OccurrenceJob;
 import com.personalfinance.recurrence.service.OccurrenceService;
@@ -153,19 +155,12 @@ class OccurrenceJobIT {
         var ruleId = create(client, "Aluguel", 5, categoryId(client, "Moradia"), "2026-12-01", null);
         clock.set(LocalDateTime.of(2027, 3, 1, 12, 0));
 
-        try (var executor = Executors.newFixedThreadPool(2); var connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-            try (var lock = connection.prepareStatement("SELECT 1 FROM recurring_rules WHERE id = ? FOR UPDATE")) {
-                lock.setObject(1, ruleId);
-                lock.execute();
-            }
+        try (var executor = Executors.newFixedThreadPool(2);
+                var lock = new RowLock(dataSource, "recurring_rules", ruleId.toString())) {
             var first = executor.submit(() -> occurrences.generateMissing(userId, ruleId));
             var second = executor.submit(() -> occurrences.generateMissing(userId, ruleId));
-            try {
-                awaitTwoWaiters();
-            } finally {
-                connection.rollback();
-            }
+            awaitWaiters(jdbcTemplate, "recurring_rules", 2);
+            lock.commit();
 
             first.get(15, TimeUnit.SECONDS);
             second.get(15, TimeUnit.SECONDS);
@@ -251,18 +246,5 @@ class OccurrenceJobIT {
                 .filteredOn(CronTask.class::isInstance)
                 .extracting(task -> ((CronTask) task).getExpression())
                 .containsExactly("0 5 0 * * *");
-    }
-
-    private void awaitTwoWaiters() throws InterruptedException {
-        var deadline = System.nanoTime() + 15_000_000_000L;
-        while (System.nanoTime() < deadline) {
-            var waiting = jdbcTemplate.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
-                    + " AND datname = current_database() AND query ILIKE '%recurring_rules%'", Integer.class);
-            if (waiting != null && waiting == 2) {
-                return;
-            }
-            Thread.sleep(25); // polling the database, not synchronizing
-        }
-        throw new AssertionError("The two calls are not waiting for the rule: generateMissing does not lock it");
     }
 }

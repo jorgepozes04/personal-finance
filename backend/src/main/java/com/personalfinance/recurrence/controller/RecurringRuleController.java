@@ -5,9 +5,11 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -46,5 +48,19 @@ public class RecurringRuleController {
     public RecurringRuleResponse createRecurringRule(@AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody RecurringRuleRequest request) {
         return RecurringRuleResponse.from(service.create(user.id(), request));
+    }
+
+    /** Also updates the pending occurrences from the current month on, except the adjusted ones. */
+    @PutMapping("/{id}")
+    public RecurringRuleResponse updateRecurringRule(@AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID id, @Valid @RequestBody RecurringRuleRequest request) {
+        return RecurringRuleResponse.from(service.update(user.id(), id, request));
+    }
+
+    /** Also removes the pending and skipped occurrences from the current month on. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteRecurringRule(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+        service.delete(user.id(), id);
     }
 }

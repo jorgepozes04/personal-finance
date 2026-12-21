@@ -61,6 +61,32 @@ public class RecurringRuleService {
         return rule;
     }
 
+    /** Locks the rule first, then its occurrences. All of them change together or not at all. */
+    @Transactional
+    public RecurringRule update(UUID userId, UUID id, RecurringRuleRequest request) {
+        var rule = findForUpdate(userId, id);
+        var category = categories.requireUsable(userId, request.categoryId(), rule.getCategory());
+        rule.update(category, request.description(), request.amount(), request.dayOfMonth(), request.startsOn(),
+                request.endsOn());
+        requireValidEnd(rule);
+        rules.saveAndFlush(rule);
+        occurrences.applyRule(userId, rule);
+        return rule;
+    }
+
+    /** The occurrences that remain become ordinary transactions: the foreign key clears their rule. */
+    @Transactional
+    public void delete(UUID userId, UUID id) {
+        var rule = findForUpdate(userId, id);
+        occurrences.removeOpen(userId, id);
+        rules.delete(rule);
+    }
+
+    private RecurringRule findForUpdate(UUID userId, UUID id) {
+        return rules.findForUpdateByIdAndUserId(id, userId)
+                .orElseThrow(() -> new NotFoundException(RecurringRuleMessages.NOT_FOUND));
+    }
+
     private static void requireValidEnd(RecurringRule rule) {
         if (rule.getEndsOn() != null && rule.getEndsOn().isBefore(rule.getStartsOn())) {
             throw new InvalidFieldException("endsOn", RecurringRuleMessages.END_BEFORE_START);

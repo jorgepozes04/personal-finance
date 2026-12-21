@@ -35,4 +35,6 @@ public interface RecurringRuleRepository extends Repository<RecurringRule, UUID>
     List<RuleKey> findOpenRuleKeys(LocalDate firstOfMonth);
 
     <S extends RecurringRule> S saveAndFlush(S rule);
+
+    void delete(RecurringRule rule);
 }

@@ -72,6 +72,12 @@ public class RecurringRule {
     public RecurringRule(UUID userId, Category category, String description, BigDecimal amount, int dayOfMonth,
             LocalDate startsOn, LocalDate endsOn) {
         this.userId = userId;
+        update(category, description, amount, dayOfMonth, startsOn, endsOn);
+    }
+
+    /** The values must already be validated: the amount has at most two decimals. */
+    public void update(Category category, String description, BigDecimal amount, int dayOfMonth, LocalDate startsOn,
+            LocalDate endsOn) {
         this.category = category;
         this.type = category.getType();
         this.description = description;

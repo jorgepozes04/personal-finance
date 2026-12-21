@@ -1,6 +1,7 @@
 package com.personalfinance.recurrence.service;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.UUID;
@@ -8,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.personalfinance.recurrence.model.RecurringRule;
 import com.personalfinance.recurrence.repository.RecurringRuleRepository;
 import com.personalfinance.transaction.model.Transaction;
 import com.personalfinance.transaction.repository.TransactionRepository;
@@ -50,5 +52,33 @@ public class OccurrenceService {
             }
         }
         transactions.saveAll(missing);
+    }
+
+    /**
+     * Applies an edited rule from the current month on: updates the pending occurrences that were not adjusted, removes
+     * those now outside its start and end, and creates the missing ones. The caller must hold the lock on the rule.
+     */
+    @Transactional
+    public void applyRule(UUID userId, RecurringRule rule) {
+        for (var occurrence : transactions.findReplaceableForUpdate(userId, rule.getId(), currentMonth())) {
+            rule.dueOn(occurrence.getReferenceMonth()).ifPresentOrElse(
+                    dueOn -> occurrence.followRule(rule.getCategory(), rule.getDescription(), rule.getAmount(), dueOn),
+                    () -> transactions.delete(occurrence));
+        }
+        generateMissing(userId, rule.getId());
+    }
+
+    /**
+     * Removes the pending and skipped occurrences from the current month on, before their rule is deleted. The caller
+     * must hold the lock on the rule.
+     */
+    @Transactional
+    public void removeOpen(UUID userId, UUID ruleId) {
+        transactions.deleteAll(transactions.findRemovableForUpdate(userId, ruleId, currentMonth()));
+        transactions.flush();
+    }
+
+    private LocalDate currentMonth() {
+        return YearMonth.now(clock).atDay(1);
     }
 }

@@ -1,5 +1,6 @@
 package com.personalfinance.transaction;
 
+import static com.personalfinance.RowLock.awaitWaiters;
 import static com.personalfinance.transaction.TransactionTestSupport.body;
 import static com.personalfinance.transaction.TransactionTestSupport.categoryId;
 import static com.personalfinance.transaction.TransactionTestSupport.create;
@@ -7,8 +8,6 @@ import static com.personalfinance.transaction.TransactionTestSupport.get;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +27,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.personalfinance.ApiClient;
+import com.personalfinance.RowLock;
 import com.personalfinance.TestcontainersConfiguration;
 
 /**
@@ -53,10 +53,10 @@ class TransactionConcurrencyIT {
         var category = categoryId(client, "Moradia");
         var id = create(client, "Antes", "10", "2026-12-05", category).get("id").asString();
         var executor = Executors.newCachedThreadPool();
-        try (var lock = new RowLock(dataSource, id)) {
+        try (var lock = new RowLock(dataSource, "transactions", id)) {
             Future<HttpResponse<String>> update = executor.submit(
                     () -> client.putJson("/api/transactions/" + id, body("Depois", "\"20\"", "2026-12-06", category)));
-            awaitWaiters(1);
+            awaitWaiters(jdbcTemplate, "transactions", 1);
             lock.execute("UPDATE transactions SET status = 'SETTLED', settled_on = DATE '2026-12-04' WHERE id = ?::uuid");
             lock.commit();
 
@@ -77,10 +77,10 @@ class TransactionConcurrencyIT {
         var client = ApiClient.loggedIn(port);
         var id = create(client, "Antes", "10", "2026-12-05", categoryId(client, "Moradia")).get("id").asString();
         var executor = Executors.newCachedThreadPool();
-        try (var lock = new RowLock(dataSource, id)) {
+        try (var lock = new RowLock(dataSource, "transactions", id)) {
             Future<HttpResponse<String>> settle = executor.submit(
                     () -> client.putJson("/api/transactions/" + id + "/settlement", "{\"settledOn\":\"2026-12-04\"}"));
-            awaitWaiters(1);
+            awaitWaiters(jdbcTemplate, "transactions", 1);
             lock.execute("UPDATE transactions SET description = 'Editada' WHERE id = ?::uuid");
             lock.commit();
 
@@ -99,9 +99,9 @@ class TransactionConcurrencyIT {
         var client = ApiClient.loggedIn(port);
         var id = create(client, "Apagar", "10", "2026-12-05", categoryId(client, "Moradia")).get("id").asString();
         var executor = Executors.newCachedThreadPool();
-        try (var lock = new RowLock(dataSource, id)) {
+        try (var lock = new RowLock(dataSource, "transactions", id)) {
             Future<HttpResponse<String>> delete = executor.submit(() -> client.delete("/api/transactions/" + id));
-            awaitWaiters(1);
+            awaitWaiters(jdbcTemplate, "transactions", 1);
             lock.execute("DELETE FROM transactions WHERE id = ?::uuid");
             lock.commit();
 
@@ -117,11 +117,11 @@ class TransactionConcurrencyIT {
         var id = create(client, "Apagar", "10", "2026-12-05", categoryId(client, "Moradia")).get("id").asString();
         var executor = Executors.newCachedThreadPool();
         var statuses = new ArrayList<Integer>();
-        try (var lock = new RowLock(dataSource, id)) {
+        try (var lock = new RowLock(dataSource, "transactions", id)) {
             Callable<HttpResponse<String>> delete = () -> client.delete("/api/transactions/" + id);
             var first = executor.submit(delete);
             var second = executor.submit(delete);
-            awaitWaiters(2);
+            awaitWaiters(jdbcTemplate, "transactions", 2);
             lock.commit();
 
             statuses.add(first.get().statusCode());
@@ -131,56 +131,5 @@ class TransactionConcurrencyIT {
         }
 
         assertThat(statuses).containsExactlyInAnyOrder(204, 404);
-    }
-
-    private void awaitWaiters(int expected) throws InterruptedException {
-        var deadline = System.nanoTime() + 15_000_000_000L;
-        while (System.nanoTime() < deadline) {
-            var waiting = jdbcTemplate.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
-                    + " AND datname = current_database() AND query ILIKE '%transactions%'", Integer.class);
-            if (waiting != null && waiting >= expected) {
-                return;
-            }
-            Thread.sleep(25); // polling the database, not synchronizing
-        }
-        throw new AssertionError("No " + expected + " request(s) waiting for the row lock: the write does not lock the row");
-    }
-
-    /** A connection in an open transaction that holds {@code FOR UPDATE} on one transaction row. */
-    private static final class RowLock implements AutoCloseable {
-
-        private final Connection connection;
-        private final String id;
-        private boolean finished;
-
-        RowLock(DataSource dataSource, String id) throws SQLException {
-            this.id = id;
-            this.connection = dataSource.getConnection();
-            connection.setAutoCommit(false);
-            try (var select = connection.prepareStatement("SELECT 1 FROM transactions WHERE id = ?::uuid FOR UPDATE")) {
-                select.setString(1, id);
-                select.execute();
-            }
-        }
-
-        void execute(String sql) throws SQLException {
-            try (var statement = connection.prepareStatement(sql)) {
-                statement.setString(1, id);
-                statement.executeUpdate();
-            }
-        }
-
-        void commit() throws SQLException {
-            connection.commit();
-            finished = true;
-        }
-
-        @Override
-        public void close() throws SQLException {
-            if (!finished) {
-                connection.rollback();
-            }
-            connection.close();
-        }
     }
 }

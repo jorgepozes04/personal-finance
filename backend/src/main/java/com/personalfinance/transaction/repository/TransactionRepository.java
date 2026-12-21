@@ -37,9 +37,29 @@ public interface TransactionRepository extends Repository<Transaction, UUID> {
             + " AND t.referenceMonth >= :fromMonth")
     Set<LocalDate> findReferenceMonths(UUID userId, UUID ruleId, LocalDate fromMonth);
 
+    /**
+     * The occurrences that follow an edit of the rule: pending and not adjusted. The conditions are here, not in Java,
+     * so PostgreSQL checks them again after waiting for a lock. Locked in the order of the months.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Transaction t WHERE t.userId = :userId AND t.ruleId = :ruleId"
+            + " AND t.referenceMonth >= :fromMonth AND t.status = PENDING AND t.adjusted = false"
+            + " ORDER BY t.referenceMonth")
+    List<Transaction> findReplaceableForUpdate(UUID userId, UUID ruleId, LocalDate fromMonth);
+
+    /** The occurrences that go away with the rule: pending or skipped, adjusted or not. Locked in the same way. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Transaction t WHERE t.userId = :userId AND t.ruleId = :ruleId"
+            + " AND t.referenceMonth >= :fromMonth AND t.status IN (PENDING, SKIPPED) ORDER BY t.referenceMonth")
+    List<Transaction> findRemovableForUpdate(UUID userId, UUID ruleId, LocalDate fromMonth);
+
     <S extends Transaction> S saveAndFlush(S transaction);
 
     <S extends Transaction> List<S> saveAll(Iterable<S> transactions);
 
     void delete(Transaction transaction);
+
+    void deleteAll(Iterable<? extends Transaction> transactions);
+
+    void flush();
 }
