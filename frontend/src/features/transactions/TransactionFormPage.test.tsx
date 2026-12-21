@@ -428,6 +428,22 @@ describe('editing a transaction', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it.each(['PENDING', 'SETTLED', 'SKIPPED'] as const)('points a %s occurrence to its rule, and does not delete it', async (situation) => {
+    await openEdit({ ...rent, ruleId: 'r1', status: situation, settledOn: situation === 'SETTLED' ? '2026-12-05' : null })
+
+    expect(screen.getByText(/Este lançamento vem de um fixo. A mudança vale só para ele./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver o fixo' })).toHaveAttribute('href', '/fixos/r1')
+    expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
+  })
+
+  it('does not mention a rule on an ordinary transaction', async () => {
+    await openEdit()
+
+    expect(screen.queryByText(/vem de um fixo/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver o fixo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Excluir' })).toBeInTheDocument()
+  })
+
   it('says when the transaction does not exist, with a way back', async () => {
     serves()
     routes['GET /api/transactions/t9'] = json(404, { detail: 'Lançamento não encontrado.' })

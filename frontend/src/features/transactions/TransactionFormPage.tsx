@@ -111,6 +111,14 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
         <h1 className="text-2xl font-semibold">{transaction ? 'Editar lançamento' : 'Novo lançamento'}</h1>
         <BackLink to={monthPath(month)} />
       </div>
+      {transaction?.ruleId && (
+        <p>
+          Este lançamento vem de um fixo. A mudança vale só para ele.{' '}
+          <Link to={`/fixos/${transaction.ruleId}`} className="underline underline-offset-4">
+            Ver o fixo
+          </Link>
+        </p>
+      )}
       <form
         ref={formRef}
         noValidate
@@ -180,7 +188,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
         )}
         <Button type="submit" disabled={save.isPending || !categories.isSuccess}>Salvar</Button>
       </form>
-      {transaction && <DeleteTransaction transaction={transaction} />}
+      {transaction && !transaction.ruleId && <DeleteTransaction transaction={transaction} />}
     </div>
   )
 }
