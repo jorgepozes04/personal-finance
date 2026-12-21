@@ -615,6 +615,41 @@ describe('occurrences of a recurring rule', () => {
     expect(countOf(DECEMBER)).toBe(1)
   })
 
+  it('shows the values the month came back with', async () => {
+    const user = await openList([skipped, pay])
+    answers(UNSKIP, { ...occurrence, amount: '1800.00', dueOn: '2026-12-20' })
+
+    await user.click(await screen.findByRole('button', { name: 'Reativar Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByText(/R\$\s1\.800,00/)).toBeInTheDocument()
+    expect(within(row('Aluguel')).getByText('20/12/2026')).toBeInTheDocument()
+  })
+
+  it('shows a failure to reactivate and gives the focus back', async () => {
+    const user = await openList([skipped, pay])
+    answers(UNSKIP, skipped, () => new Response(null, { status: 502 }))
+
+    await user.click(await screen.findByRole('button', { name: 'Reativar Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByRole('alert')).toHaveTextContent('Não foi possível concluir. Tente novamente.')
+    expect(within(row('Aluguel')).getByText('Pulado')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Reativar'])
+    await waitFor(() => expect(button('Reativar Aluguel')).toHaveFocus())
+    expect(countOf(DECEMBER)).toBe(1)
+  })
+
+  it('reactivates a skipped month left by a deleted rule, which cannot be skipped again', async () => {
+    const user = await openList([{ ...skipped, ruleId: null }, pay])
+    answers(UNSKIP, rent)
+
+    await user.click(await screen.findByRole('button', { name: 'Reativar Aluguel' }))
+
+    expect(await within(row('Aluguel')).findByText('Pendente')).toBeInTheDocument()
+    expect(buttons()).toEqual(['Marcar como pago'])
+    await waitFor(() => expect(button('Marcar como pago Aluguel')).toHaveFocus())
+    expect(countOf(UNSKIP)).toBe(1)
+  })
+
   it('shows the API message and refreshes the list when it no longer exists', async () => {
     const user = await openList([occurrence, pay])
     routes[SKIP] = async () => {

@@ -8,7 +8,7 @@ type Props = {
   onWrite: StartWrite
 }
 
-// For an occurrence of a recurring rule that is not settled.
+// For a pending occurrence of a recurring rule, or for any skipped transaction: its rule may be gone.
 export function SkipButton({ transaction, busy, onWrite }: Props) {
   const skipped = transaction.status === 'SKIPPED'
   const action = skipped ? 'Reativar' : 'Pular'

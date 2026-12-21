@@ -34,6 +34,7 @@ function situation(transaction: Transaction) {
 export function TransactionRow({ transaction, onMissing }: Props) {
   const row = useRef<HTMLLIElement>(null)
   const focusNext = useRef<HTMLButtonElement>(null)
+  const focused = useRef<HTMLButtonElement>(null)
   const [choosingDate, setChoosingDate] = useState(false)
   // One mutation for all the buttons, so two requests never run together. It lives here because
   // the message must survive the button that caused it: a 409 changes which buttons there are.
@@ -42,6 +43,15 @@ export function TransactionRow({ transaction, onMissing }: Props) {
     (error) => onMissing(errorMessage(error)),
   )
 
+  // The refreshed list can be rendered just after the request is over, and take away the button
+  // that got the focus: a skipped month without a rule loses "Reativar" for good.
+  useEffect(() => {
+    const button = focused.current
+    focused.current = null
+    if (button && !button.isConnected && document.activeElement === document.body) {
+      row.current?.querySelector('button')?.focus()
+    }
+  }, [transaction])
   // Like useRestoreFocus, but the button may have given its place to another one.
   useEffect(() => {
     const button = focusNext.current
@@ -49,6 +59,7 @@ export function TransactionRow({ transaction, onMissing }: Props) {
     focusNext.current = null
     const target = button.isConnected ? button : row.current?.querySelector('button')
     target?.focus()
+    focused.current = target ?? null
   }, [change.isPending])
   // After the one above, so that a refused date takes the focus from the button.
   useFocusFirstInvalid(row, change.error)
@@ -99,7 +110,7 @@ export function TransactionRow({ transaction, onMissing }: Props) {
         <p className="text-muted-foreground">{formatDate(transaction.dueOn)}</p>
       </div>
       <p className="basis-full text-muted-foreground sm:basis-auto">{situation(transaction)}</p>
-      {transaction.ruleId && transaction.status !== 'SETTLED' && (
+      {(transaction.status === 'SKIPPED' || (transaction.status === 'PENDING' && transaction.ruleId)) && (
         <SkipButton transaction={transaction} busy={change.isPending} onWrite={skip} />
       )}
       {transaction.status !== 'SKIPPED' && (
