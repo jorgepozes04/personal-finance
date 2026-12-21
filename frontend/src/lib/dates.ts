@@ -29,6 +29,24 @@ export function addMonths(month: string, count: number): string {
   return `${Math.floor(index / 12)}-${pad((index % 12) + 1)}`
 }
 
+const daysIn = (month: string) => {
+  const [year, number] = month.split('-').map(Number)
+  return new Date(Date.UTC(year, number, 0)).getUTCDate()
+}
+
+// A date with this day of the month, in the first month from `month` on that has it.
+export function nextDateWithDay(month: string, day: number): string {
+  while (daysIn(month) < day) month = addMonths(month, 1)
+  return `${month}-${pad(day)}`
+}
+
+// The first due date of a monthly rule, as the API computes it: in a shorter month, the last day.
+export function firstDueDate(day: number, start: string): string {
+  const dueIn = (month: string) => `${month}-${pad(Math.min(day, daysIn(month)))}`
+  const month = start.slice(0, 7)
+  return dueIn(month) >= start ? dueIn(month) : dueIn(addMonths(month, 1))
+}
+
 export function formatDate(date: string): string {
   const [year, month, day] = date.split('-')
   return `${day}/${month}/${year}`

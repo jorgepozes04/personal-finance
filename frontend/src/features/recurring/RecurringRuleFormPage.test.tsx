@@ -37,7 +37,6 @@ const SAVE = 'PUT /api/recurring-rules/r1'
 const DELETE = 'DELETE /api/recurring-rules/r1'
 
 const INVALID_AMOUNT = 'Informe um valor válido, como 1.234,56.'
-const INVALID_DAY = 'Informe um dia de 1 a 31.'
 const INVALID_DATE = 'Informe uma data válida.'
 const NOT_FOUND = 'Lançamento fixo não encontrado.'
 const QUESTION =
@@ -62,10 +61,10 @@ async function openEdit(rule: RecurringRule = rent) {
   return user
 }
 
-async function fill(user: UserEvents, { amount = '1.500,00', day = '5' } = {}) {
+async function fill(user: UserEvents, { amount = '150000', due = '2026-12-05' } = {}) {
   await user.type(field('Descrição'), 'Aluguel')
   await user.type(field('Valor'), amount)
-  await user.type(field('Dia do vencimento'), day)
+  await user.type(field('Vencimento'), due)
   await user.selectOptions(field('Categoria'), 'Moradia')
 }
 
@@ -94,13 +93,15 @@ afterEach(() => {
 })
 
 describe('creating a recurring rule', () => {
-  it('starts today, without an end, and explains short months', async () => {
+  it('starts today, without an end, and asks for a due date', async () => {
     await openNew()
 
     expect(field('Tipo')).toHaveValue('EXPENSE')
     expect(field('Início')).toHaveValue('2026-12-21')
     expect(field('Fim (opcional)')).toHaveValue('')
-    expect(field('Dia do vencimento')).toHaveAccessibleDescription('Em meses mais curtos, vale o último dia.')
+    expect(field('Vencimento')).toHaveAttribute('type', 'date')
+    expect(field('Vencimento')).toHaveValue('')
+    expect(field('Vencimento')).toHaveAccessibleDescription('Escolha uma data. O dia dela se repete todo mês.')
     expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
   })
 
@@ -121,7 +122,7 @@ describe('creating a recurring rule', () => {
   it('sends the end when it is filled', async () => {
     routes[CREATE] = () => Response.json(rent, { status: 201 })
     const user = await openNew()
-    await fill(user, { day: '31' })
+    await fill(user, { due: '2026-12-31' })
     await user.type(field('Fim (opcional)'), '2027-06-30')
 
     await save(user)
@@ -143,28 +144,44 @@ describe('creating a recurring rule', () => {
 
   it('refuses an invalid amount without sending anything', async () => {
     const user = await openNew()
-    await fill(user, { amount: '12,345' })
+    await fill(user, { amount: '0' })
 
     await save(user)
 
-    expect(field('Valor')).toHaveAccessibleDescription(`Por exemplo, 1.234,56 ${INVALID_AMOUNT}`)
+    expect(field('Valor')).toHaveAccessibleDescription(`Digite só os números: 123456 vira 1.234,56. ${INVALID_AMOUNT}`)
     expect(field('Valor')).toHaveFocus()
     expect(countOf(CREATE)).toBe(0)
-    await user.type(field('Valor'), '0')
+    await user.type(field('Valor'), '1')
     expect(screen.queryByText(INVALID_AMOUNT)).not.toBeInTheDocument()
   })
 
-  it.each(['0', '32', '5,5', '5.0', '-5', '1e1', 'cinco', ' '])('refuses the day "%s" without sending anything', async (day) => {
+  it('refuses an empty or half-typed due date without sending anything', async () => {
     const user = await openNew()
-    await fill(user, { day })
+    await fill(user)
+    halfType(field('Vencimento'))
 
     await save(user)
 
-    expect(field('Dia do vencimento')).toHaveAccessibleDescription(
-      `Em meses mais curtos, vale o último dia. ${INVALID_DAY}`,
-    )
-    expect(field('Dia do vencimento')).toHaveFocus()
+    expect(field('Vencimento')).toHaveAccessibleDescription(new RegExp(`${INVALID_DATE}$`))
+    expect(field('Vencimento')).toHaveFocus()
     expect(countOf(CREATE)).toBe(0)
+  })
+
+  it('says which day repeats and from when, following the due date and the start', async () => {
+    await openNew()
+    const choose = (label: string, value: string) => fireEvent.change(field(label), { target: { value } })
+
+    choose('Vencimento', '2026-12-10')
+    expect(field('Vencimento')).toHaveAccessibleDescription('Repete todo dia 10, a partir de 10/01/2027.')
+    choose('Início', '2027-02-01')
+    expect(field('Vencimento')).toHaveAccessibleDescription('Repete todo dia 10, a partir de 10/02/2027.')
+    choose('Vencimento', '2026-12-31')
+    expect(field('Vencimento')).toHaveAccessibleDescription(
+      'Repete todo dia 31, a partir de 28/02/2027. Em meses mais curtos, vale o último dia.',
+    )
+    // Past months are never created, even when the rule started earlier.
+    choose('Início', '2026-01-01')
+    expect(field('Vencimento')).toHaveAccessibleDescription(/a partir de 31\/12\/2026\./)
   })
 
   it('refuses a half-typed end instead of saving a rule without an end', async () => {
@@ -199,8 +216,7 @@ describe('creating a recurring rule', () => {
     await save(user)
 
     expect(screen.getByText(INVALID_AMOUNT)).toBeInTheDocument()
-    expect(screen.getByText(INVALID_DAY)).toBeInTheDocument()
-    expect(screen.getAllByText(INVALID_DATE)).toHaveLength(2)
+    expect(screen.getAllByText(INVALID_DATE)).toHaveLength(3)
     expect(field('Valor')).toHaveFocus()
   })
 
@@ -225,8 +241,8 @@ describe('creating a recurring rule', () => {
 
     await save(user)
 
-    await waitFor(() => expect(field('Dia do vencimento')).toHaveFocus())
-    expect(field('Dia do vencimento')).toHaveAccessibleDescription(/Dia recusado\.$/)
+    await waitFor(() => expect(field('Vencimento')).toHaveFocus())
+    expect(field('Vencimento')).toHaveAccessibleDescription(/Dia recusado\.$/)
     expect(field('Categoria')).toHaveAccessibleDescription('Escolha uma categoria.')
     expect(field('Início')).toHaveAccessibleDescription('Início recusado.')
     expect(field('Fim (opcional)')).toHaveAccessibleDescription('O fim não pode ser antes do início.')
@@ -283,8 +299,9 @@ describe('editing a recurring rule', () => {
 
     expect(field('Tipo')).toHaveValue('EXPENSE')
     expect(field('Descrição')).toHaveValue('Aluguel')
-    expect(field('Valor')).toHaveValue('1500,00')
-    expect(field('Dia do vencimento')).toHaveValue('5')
+    expect(field('Valor')).toHaveValue('1.500,00')
+    expect(field('Vencimento')).toHaveValue('2026-12-05')
+    expect(field('Vencimento')).toHaveAccessibleDescription('Repete todo dia 5.')
     expect(field('Categoria')).toHaveValue('c2')
     expect(field('Início')).toHaveValue('2026-01-10')
     expect(field('Fim (opcional)')).toHaveValue('2027-06-30')
@@ -293,6 +310,18 @@ describe('editing a recurring rule', () => {
         'A mudança vale para os lançamentos pendentes deste mês em diante, menos os que você ajustou.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('keeps the day 31 when saved in a short month without touching the due date', async () => {
+    vi.setSystemTime(new Date(2027, 1, 10, 12))
+    routes[SAVE] = () => Response.json(rent)
+    const user = await openEdit({ ...rent, dayOfMonth: 31 })
+    expect(field('Vencimento')).toHaveValue('2027-03-31')
+
+    await save(user)
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toMatchObject({ dayOfMonth: 31 })
   })
 
   it('keeps the archived category the rule already uses', async () => {
@@ -306,8 +335,7 @@ describe('editing a recurring rule', () => {
     routes[SAVE] = () => Response.json({ ...rent, endsOn: null })
     const user = await openEdit()
     await user.clear(field('Fim (opcional)'))
-    await user.clear(field('Dia do vencimento'))
-    await user.type(field('Dia do vencimento'), '10')
+    fireEvent.change(field('Vencimento'), { target: { value: '2027-03-10' } })
 
     await save(user)
 
@@ -344,7 +372,7 @@ describe('editing a recurring rule', () => {
 
     await user.click(link)
 
-    expect(await screen.findByLabelText('Valor')).toHaveValue('1750,00')
+    expect(await screen.findByLabelText('Valor')).toHaveValue('1.750,00')
   })
 
   it('keeps what was typed when a background refresh fails', async () => {

@@ -126,7 +126,7 @@ describe('creating a transaction', () => {
     routes['GET /api/transactions?month=2026-12'] = () => Response.json([])
     routes[CREATE] = () => Response.json({ ...rent }, { status: 201 })
     const user = await openNew()
-    await fill(user, 'Aluguel', '1500')
+    await fill(user, 'Aluguel', '150000')
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
 
     await user.click(screen.getByRole('checkbox', { name: 'Já foi pago' }))
@@ -136,7 +136,7 @@ describe('creating a transaction', () => {
     await waitFor(() => expect(bodiesOf(CREATE)).toHaveLength(1))
     expect(bodiesOf(CREATE)[0]).toEqual({
       description: 'Aluguel',
-      amount: '1500',
+      amount: '1500.00',
       dueOn: '2026-12-17',
       categoryId: 'c2',
       settledOn: '2026-12-17',
@@ -145,7 +145,7 @@ describe('creating a transaction', () => {
 
   it('refuses an empty payment date without sending anything', async () => {
     const user = await openNew()
-    await fill(user, 'Aluguel', '1500')
+    await fill(user, 'Aluguel', '150000')
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
     await user.click(screen.getByRole('checkbox', { name: 'Já foi pago' }))
     await user.clear(screen.getByLabelText('Data do pagamento'))
@@ -186,7 +186,7 @@ describe('creating a transaction', () => {
 
   it('refuses an invalid amount without sending anything', async () => {
     const user = await openNew()
-    await fill(user, 'Aluguel', '12,345')
+    await fill(user, 'Aluguel', '0')
     await user.selectOptions(screen.getByLabelText('Categoria'), 'Moradia')
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
@@ -277,7 +277,7 @@ describe('editing a transaction', () => {
 
     expect(screen.getByLabelText('Tipo')).toHaveValue('EXPENSE')
     expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel')
-    expect(screen.getByLabelText('Valor')).toHaveValue('1500,00')
+    expect(screen.getByLabelText('Valor')).toHaveValue('1.500,00')
     expect(screen.getByLabelText('Vencimento')).toHaveValue('2026-12-05')
     expect(screen.getByLabelText('Categoria')).toHaveValue('c2')
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -344,7 +344,7 @@ describe('editing a transaction', () => {
     routes['GET /api/transactions?month=2026-11'] = () => Response.json([])
     const user = await openEdit()
     await user.clear(screen.getByLabelText('Valor'))
-    await user.type(screen.getByLabelText('Valor'), '1.600,5')
+    await user.type(screen.getByLabelText('Valor'), '160050')
     await user.clear(screen.getByLabelText('Vencimento'))
     await user.type(screen.getByLabelText('Vencimento'), '2026-11-30')
 
@@ -352,7 +352,7 @@ describe('editing a transaction', () => {
 
     await waitFor(() => expect(location()).toBe('/lancamentos?mes=2026-11'))
     expect(bodiesOf(SAVE)).toEqual([
-      { description: 'Aluguel', amount: '1600.5', dueOn: '2026-11-30', categoryId: 'c2' },
+      { description: 'Aluguel', amount: '1600.50', dueOn: '2026-11-30', categoryId: 'c2' },
     ])
   })
 

@@ -1,5 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addMonths, currentMonth, formatDate, formatMonth, formatPeriod, isMonth, today } from './dates'
+import {
+  addMonths,
+  currentMonth,
+  firstDueDate,
+  formatDate,
+  formatMonth,
+  formatPeriod,
+  isMonth,
+  nextDateWithDay,
+  today,
+} from './dates'
+
+describe('nextDateWithDay', () => {
+  it.each([
+    ['2026-12', 5, '2026-12-05'],
+    ['2027-02', 31, '2027-03-31'],
+    ['2027-02', 29, '2027-03-29'],
+    ['2028-02', 29, '2028-02-29'],
+  ])('from %s, day %i is %s', (month, day, date) => {
+    expect(nextDateWithDay(month, day)).toBe(date)
+  })
+})
+
+describe('firstDueDate', () => {
+  it.each([
+    [5, '2026-12-21', '2027-01-05'],
+    [21, '2026-12-21', '2026-12-21'],
+    [31, '2027-02-01', '2027-02-28'],
+    [31, '2028-02-01', '2028-02-29'],
+  ])('day %i starting on %s is first due on %s', (day, start, date) => {
+    expect(firstDueDate(day, start)).toBe(date)
+  })
+})
 
 describe('the local day', () => {
   beforeEach(() => {

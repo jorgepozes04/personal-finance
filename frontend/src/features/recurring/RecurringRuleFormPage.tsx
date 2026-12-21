@@ -11,28 +11,35 @@ import {
   type RecurringRule,
   type RecurringRuleInput,
 } from '../../api/recurringRules'
+import { AmountField } from '../../components/AmountField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
-import { INVALID_DATE, today } from '../../lib/dates'
-import { INVALID_AMOUNT, parseAmount, toAmountInput } from '../../lib/money'
+import { currentMonth, firstDueDate, formatDate, INVALID_DATE, nextDateWithDay, today } from '../../lib/dates'
+import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
 import { CategoryChoice } from '../categories/CategoryChoice'
 import { TypeChoice } from '../categories/TypeChoice'
 import { categoryOptions, useCategories } from '../categories/useCategories'
 import { useRecurringRule, useRecurringRuleMutation } from './useRecurringRules'
 
-const INVALID_DAY = 'Informe um dia de 1 a 31.'
-
 // The fields checked before sending, in the order of the form.
 const CHECKED_FIELDS = ['amount', 'dayOfMonth', 'startsOn', 'endsOn'] as const
 type CheckedField = (typeof CHECKED_FIELDS)[number]
 
-function parseDay(text: string): number | null {
-  const clean = text.trim()
-  if (!/^\d{1,2}$/.test(clean)) return null
-  const day = Number(clean)
-  return day >= 1 && day <= 31 ? day : null
+const dayOf = (date: string) => Number(date.slice(8))
+
+// Only the day of the chosen date is saved, so the hint says what it means.
+function dueHint(dueDate: string, startsOn: string, creating: boolean): string {
+  if (dueDate === '') return 'Escolha uma data. O dia dela se repete todo mês.'
+  const day = dayOf(dueDate)
+  // Past months are never created, even when the rule started earlier.
+  const thisMonth = `${currentMonth()}-01`
+  const from =
+    creating && startsOn !== ''
+      ? `, a partir de ${formatDate(firstDueDate(day, startsOn > thisMonth ? startsOn : thisMonth))}`
+      : ''
+  return `Repete todo dia ${day}${from}.${day > 28 ? ' Em meses mais curtos, vale o último dia.' : ''}`
 }
 
 function BackLink() {
@@ -61,6 +68,8 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
   const categories = useCategories()
   const [kind, setKind] = useState<Category['type']>(rule?.category.type ?? 'EXPENSE')
   const [categoryId, setCategoryId] = useState(rule?.category.id ?? '')
+  const [dueDate, setDueDate] = useState(rule ? nextDateWithDay(currentMonth(), rule.dayOfMonth) : '')
+  const [startsOn, setStartsOn] = useState(rule?.startsOn ?? today())
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
   const save = useRecurringRuleMutation((input: RecurringRuleInput) =>
     rule ? updateRecurringRule(rule.id, input) : createRecurringRule(input),
@@ -82,27 +91,25 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
   const checked = (field: CheckedField) => ({
     name: field,
     error: checkErrors[field] ?? fieldErrors[field],
-    onChange: () => setCheckErrors((errors) => ({ ...errors, [field]: undefined })),
   })
+  const clearError = (field: CheckedField) => setCheckErrors((errors) => ({ ...errors, [field]: undefined }))
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement
     const amount = parseAmount(input('amount').value)
-    const dayOfMonth = parseDay(input('dayOfMonth').value)
-    const startsOn = input('startsOn').value
     const endsOn = input('endsOn').value
     const errors = {
       amount: amount === null ? INVALID_AMOUNT : undefined,
-      dayOfMonth: dayOfMonth === null ? INVALID_DAY : undefined,
+      dayOfMonth: dueDate === '' ? INVALID_DATE : undefined,
       startsOn: startsOn === '' ? INVALID_DATE : undefined,
       // A half-typed date has an empty value too, but it does not mean "no end".
       endsOn: input('endsOn').validity.badInput ? INVALID_DATE : undefined,
     }
     setCheckErrors(errors)
     const firstInvalid = CHECKED_FIELDS.find((field) => errors[field])
-    if (amount === null || dayOfMonth === null || firstInvalid) {
+    if (amount === null || firstInvalid) {
       // The messages of the previous attempt would mix with these.
       save.reset()
       if (firstInvalid) input(firstInvalid).focus()
@@ -112,7 +119,7 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
       {
         description: input('description').value,
         amount,
-        dayOfMonth,
+        dayOfMonth: dayOf(dueDate),
         categoryId,
         startsOn,
         ...(endsOn !== '' && { endsOn }),
@@ -143,20 +150,21 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
           defaultValue={rule?.description}
           error={fieldErrors.description}
         />
-        <FormField
+        <AmountField
           label="Valor"
-          inputMode="decimal"
-          autoComplete="off"
-          hint="Por exemplo, 1.234,56"
-          defaultValue={rule && toAmountInput(rule.amount)}
+          amount={rule?.amount}
+          onEdit={() => clearError('amount')}
           {...checked('amount')}
         />
         <FormField
-          label="Dia do vencimento"
-          inputMode="numeric"
-          autoComplete="off"
-          hint="Em meses mais curtos, vale o último dia."
-          defaultValue={rule?.dayOfMonth}
+          label="Vencimento"
+          type="date"
+          hint={dueHint(dueDate, startsOn, !rule)}
+          value={dueDate}
+          onChange={(e) => {
+            setDueDate(e.target.value)
+            clearError('dayOfMonth')
+          }}
           {...checked('dayOfMonth')}
         />
         <CategoryChoice
@@ -167,8 +175,23 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
           error={fieldErrors.categoryId}
           onChange={setCategoryId}
         />
-        <FormField label="Início" type="date" defaultValue={rule?.startsOn ?? today()} {...checked('startsOn')} />
-        <FormField label="Fim (opcional)" type="date" defaultValue={rule?.endsOn ?? undefined} {...checked('endsOn')} />
+        <FormField
+          label="Início"
+          type="date"
+          value={startsOn}
+          onChange={(e) => {
+            setStartsOn(e.target.value)
+            clearError('startsOn')
+          }}
+          {...checked('startsOn')}
+        />
+        <FormField
+          label="Fim (opcional)"
+          type="date"
+          defaultValue={rule?.endsOn ?? undefined}
+          onChange={() => clearError('endsOn')}
+          {...checked('endsOn')}
+        />
         <Button ref={submit} type="submit" disabled={save.isPending || !categories.isSuccess}>Salvar</Button>
       </form>
       {rule && <DeleteRule rule={rule} />}

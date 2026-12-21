@@ -11,11 +11,12 @@ import {
   type CreateTransactionInput,
   type Transaction,
 } from '../../api/transactions'
+import { AmountField } from '../../components/AmountField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { currentMonth, INVALID_DATE, today } from '../../lib/dates'
-import { INVALID_AMOUNT, parseAmount, toAmountInput } from '../../lib/money'
+import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
 import { CategoryChoice } from '../categories/CategoryChoice'
 import { TypeChoice } from '../categories/TypeChoice'
 import { categoryOptions, useCategories } from '../categories/useCategories'
@@ -134,15 +135,12 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
           defaultValue={transaction?.description}
           error={fieldErrors.description}
         />
-        <FormField
+        <AmountField
           label="Valor"
           name="amount"
-          inputMode="decimal"
-          autoComplete="off"
-          hint="Por exemplo, 1.234,56"
-          defaultValue={transaction ? toAmountInput(transaction.amount) : undefined}
+          amount={transaction?.amount}
           error={fieldErrors.amount ?? amountError}
-          onChange={() => setAmountError(undefined)}
+          onEdit={() => setAmountError(undefined)}
         />
         <FormField
           label="Vencimento"
