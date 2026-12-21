@@ -25,6 +25,7 @@ const rent: Transaction = {
   settledOn: null,
   status: 'PENDING',
   category: housing,
+  ruleId: null,
 }
 const pay: Transaction = {
   id: 't2',
@@ -34,6 +35,7 @@ const pay: Transaction = {
   settledOn: '2026-12-02',
   status: 'SETTLED',
   category: salary,
+  ruleId: null,
 }
 
 const DECEMBER = 'GET /api/transactions?month=2026-12'

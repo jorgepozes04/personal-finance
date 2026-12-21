@@ -68,6 +68,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recurring-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRecurringRules"];
+        put?: never;
+        post: operations["createRecurringRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recurring-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRecurringRule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions": {
         parameters: {
             query?: never;
@@ -145,6 +177,31 @@ export interface components {
             /** Format: date */
             settledOn?: string;
         };
+        RecurringRuleRequest: {
+            amount: string;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: int32 */
+            dayOfMonth: number;
+            description: string;
+            /** Format: date */
+            endsOn?: string;
+            /** Format: date */
+            startsOn: string;
+        };
+        RecurringRuleResponse: {
+            amount: string;
+            category: components["schemas"]["CategoryResponse"];
+            /** Format: int32 */
+            dayOfMonth: number;
+            description: string;
+            /** Format: date */
+            endsOn: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            startsOn: string;
+        };
         RegisterRequest: {
             /** Format: email */
             email: string;
@@ -163,6 +220,8 @@ export interface components {
             dueOn: string;
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            ruleId: string | null;
             /** Format: date */
             settledOn: string | null;
             /** @enum {string} */
@@ -306,6 +365,72 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CategoryResponse"];
+                };
+            };
+        };
+    };
+    listRecurringRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecurringRuleResponse"][];
+                };
+            };
+        };
+    };
+    createRecurringRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecurringRuleResponse"];
+                };
+            };
+        };
+    };
+    getRecurringRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecurringRuleResponse"];
                 };
             };
         };

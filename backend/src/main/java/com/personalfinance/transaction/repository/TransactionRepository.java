@@ -3,10 +3,12 @@ package com.personalfinance.transaction.repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 import jakarta.persistence.LockModeType;
@@ -30,7 +32,14 @@ public interface TransactionRepository extends Repository<Transaction, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Transaction> findForUpdateByIdAndUserId(UUID id, UUID userId);
 
+    /** The months, as their first day, in which the rule already has an occurrence. */
+    @Query("SELECT t.referenceMonth FROM Transaction t WHERE t.userId = :userId AND t.ruleId = :ruleId"
+            + " AND t.referenceMonth >= :fromMonth")
+    Set<LocalDate> findReferenceMonths(UUID userId, UUID ruleId, LocalDate fromMonth);
+
     <S extends Transaction> S saveAndFlush(S transaction);
+
+    <S extends Transaction> List<S> saveAll(Iterable<S> transactions);
 
     void delete(Transaction transaction);
 }

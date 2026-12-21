@@ -28,6 +28,7 @@ const rent: Transaction = {
   settledOn: null,
   status: 'PENDING',
   category: housing,
+  ruleId: null,
 }
 
 const CATEGORIES = 'GET /api/categories'

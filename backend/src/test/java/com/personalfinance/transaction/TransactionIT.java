@@ -368,7 +368,7 @@ class TransactionIT {
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> insert(anaId, anaExpense, "EXPENSE", "10.00", "PENDING", LocalDate.of(2026, 12, 1)))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> insert(anaId, anaExpense, "EXPENSE", "10.00", "SKIPPED", null))
+        assertThatThrownBy(() -> insert(anaId, anaExpense, "EXPENSE", "10.00", "UNKNOWN", null))
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThat(count(anaId)).isEqualTo(1);
         assertThat(count(biaId)).isZero();

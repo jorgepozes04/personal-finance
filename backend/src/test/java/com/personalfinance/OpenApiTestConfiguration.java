@@ -25,7 +25,8 @@ public class OpenApiTestConfiguration {
      * Response properties that can be null, as {@code Schema.property}. springdoc does not see JSpecify's
      * {@code @Nullable}, so each one is listed here.
      */
-    static final Set<String> NULLABLE = Set.of("TransactionResponse.settledOn");
+    static final Set<String> NULLABLE = Set.of("TransactionResponse.settledOn", "TransactionResponse.ruleId",
+            "RecurringRuleResponse.endsOn");
 
     static {
         // Amounts travel as strings ("1234.56"), so they never become a floating point number.
