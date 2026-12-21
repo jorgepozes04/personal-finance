@@ -1,4 +1,4 @@
-package com.personalfinance.transaction.validation;
+package com.personalfinance.shared.validation;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.Retention;

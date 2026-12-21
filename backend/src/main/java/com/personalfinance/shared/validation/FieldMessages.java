@@ -1,0 +1,11 @@
+package com.personalfinance.shared.validation;
+
+/** User-facing messages of fields that more than one feature has. */
+public final class FieldMessages {
+
+    public static final String AMOUNT = "Informe um valor entre 0,01 e 9.999.999.999,99.";
+    public static final String DATE = "Informe uma data válida.";
+
+    private FieldMessages() {
+    }
+}

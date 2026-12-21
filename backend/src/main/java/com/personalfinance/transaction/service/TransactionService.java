@@ -10,8 +10,7 @@ import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.personalfinance.category.model.Category;
-import com.personalfinance.category.repository.CategoryRepository;
+import com.personalfinance.category.service.CategoryService;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
 import com.personalfinance.transaction.dto.CreateTransactionRequest;
@@ -24,10 +23,10 @@ import com.personalfinance.transaction.validation.TransactionMessages;
 public class TransactionService {
 
     private final TransactionRepository transactions;
-    private final CategoryRepository categories;
+    private final CategoryService categories;
     private final Clock clock;
 
-    public TransactionService(TransactionRepository transactions, CategoryRepository categories, Clock clock) {
+    public TransactionService(TransactionRepository transactions, CategoryService categories, Clock clock) {
         this.transactions = transactions;
         this.categories = categories;
         this.clock = clock;
@@ -47,7 +46,7 @@ public class TransactionService {
     @Transactional
     public Transaction create(UUID userId, CreateTransactionRequest request) {
         requireNotFuture(request.settledOn());
-        var category = usableCategory(userId, request.categoryId(), null);
+        var category = categories.requireUsable(userId, request.categoryId(), null);
         return transactions.saveAndFlush(new Transaction(userId, category, request.description(), request.amount(),
                 request.dueOn(), request.settledOn()));
     }
@@ -55,7 +54,7 @@ public class TransactionService {
     @Transactional
     public Transaction update(UUID userId, UUID id, UpdateTransactionRequest request) {
         var transaction = findForUpdate(userId, id);
-        var category = usableCategory(userId, request.categoryId(), transaction.getCategory());
+        var category = categories.requireUsable(userId, request.categoryId(), transaction.getCategory());
         transaction.update(category, request.description(), request.amount(), request.dueOn());
         return transactions.saveAndFlush(transaction);
     }
@@ -91,17 +90,6 @@ public class TransactionService {
                 .orElseThrow(() -> new NotFoundException(TransactionMessages.NOT_FOUND));
         Hibernate.initialize(transaction.getCategory());
         return transaction;
-    }
-
-    /** The category must be the user's own, and not archived unless the transaction already uses it. */
-    private Category usableCategory(UUID userId, UUID categoryId, Category current) {
-        var category = categories.findByIdAndUserId(categoryId, userId)
-                .orElseThrow(() -> new InvalidFieldException("categoryId", TransactionMessages.CATEGORY));
-        var alreadyUsed = current != null && current.getId().equals(category.getId());
-        if (category.isArchived() && !alreadyUsed) {
-            throw new InvalidFieldException("categoryId", TransactionMessages.ARCHIVED_CATEGORY);
-        }
-        return category;
     }
 
     private void requireNotFuture(LocalDate date) {

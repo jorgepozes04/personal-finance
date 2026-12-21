@@ -11,9 +11,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import com.personalfinance.category.validation.CategoryMessages;
+import com.personalfinance.shared.validation.FieldMessages;
 import com.personalfinance.shared.validation.NoControlCharacters;
-import com.personalfinance.transaction.validation.SupportedDate;
-import com.personalfinance.transaction.validation.TransactionMessages;
+import com.personalfinance.shared.validation.SupportedDate;
 
 /** Has no settlement: settling and undoing have their own endpoints, so an old form cannot undo a settlement. */
 public record UpdateTransactionRequest(
@@ -22,17 +23,17 @@ public record UpdateTransactionRequest(
         @NoControlCharacters
         String description,
 
-        @NotNull(message = TransactionMessages.AMOUNT)
-        @DecimalMin(value = "0.01", message = TransactionMessages.AMOUNT)
-        @DecimalMax(value = "9999999999.99", message = TransactionMessages.AMOUNT)
-        @Digits(integer = 10, fraction = 2, message = TransactionMessages.AMOUNT)
+        @NotNull(message = FieldMessages.AMOUNT)
+        @DecimalMin(value = "0.01", message = FieldMessages.AMOUNT)
+        @DecimalMax(value = "9999999999.99", message = FieldMessages.AMOUNT)
+        @Digits(integer = 10, fraction = 2, message = FieldMessages.AMOUNT)
         BigDecimal amount,
 
-        @NotNull(message = TransactionMessages.DATE)
+        @NotNull(message = FieldMessages.DATE)
         @SupportedDate
         LocalDate dueOn,
 
-        @NotNull(message = TransactionMessages.CATEGORY)
+        @NotNull(message = CategoryMessages.REQUIRED)
         UUID categoryId) {
 
     public UpdateTransactionRequest {

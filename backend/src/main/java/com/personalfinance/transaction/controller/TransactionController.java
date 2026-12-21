@@ -21,12 +21,12 @@ import jakarta.validation.Valid;
 
 import com.personalfinance.auth.security.AuthenticatedUser;
 import com.personalfinance.shared.exception.UnreadableRequestException;
+import com.personalfinance.shared.validation.SupportedDates;
 import com.personalfinance.transaction.dto.CreateTransactionRequest;
 import com.personalfinance.transaction.dto.SettlementRequest;
 import com.personalfinance.transaction.dto.TransactionResponse;
 import com.personalfinance.transaction.dto.UpdateTransactionRequest;
 import com.personalfinance.transaction.service.TransactionService;
-import com.personalfinance.transaction.validation.SupportedDates;
 
 @RestController
 @RequestMapping("/api/transactions")
