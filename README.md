@@ -86,6 +86,32 @@ frontend/   aplicação React
 docs/       design do projeto, planos e decisões de arquitetura
 ```
 
+O backend (`backend/src/main/java/com/personalfinance`) é dividido por funcionalidade e, dentro de cada uma, nas camadas do MVC ([decisão 6](docs/adr/0006-layers-inside-features.md)):
+
+```
+auth/          cadastro, login e segurança
+user/          usuários
+category/      categorias
+transaction/   lançamentos
+  controller/  rotas HTTP
+  service/     regras de negócio
+  repository/  acesso ao banco
+  model/       entidades e enums
+  dto/         dados que entram e saem pela API
+  validation/  validações próprias da funcionalidade
+shared/        configuração, banco, erros e validações comuns
+```
+
+O frontend (`frontend/src`) segue a mesma ideia:
+
+```
+features/      telas, por funcionalidade
+components/    componentes usados por várias telas
+layout/        estrutura comum das páginas
+api/           chamadas ao backend
+lib/           datas, dinheiro e utilitários
+```
+
 ## Roteiro
 
 - [x] Etapa 0: fundação

@@ -17,10 +17,10 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import tools.jackson.databind.ObjectMapper;
+
 import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
-
-import tools.jackson.databind.ObjectMapper;
 
 /** Keeps the SQL list of initial categories (migration) equal to the Java one (registration). */
 @Import(TestcontainersConfiguration.class)

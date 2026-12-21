@@ -25,10 +25,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import tools.jackson.databind.JsonNode;
+
 import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
-
-import tools.jackson.databind.JsonNode;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)

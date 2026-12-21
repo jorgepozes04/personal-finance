@@ -11,10 +11,10 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
+import tools.jackson.databind.ObjectMapper;
+
 import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
-
-import tools.jackson.databind.ObjectMapper;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)

@@ -16,7 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
-import com.personalfinance.user.UserRepository;
+import com.personalfinance.user.repository.UserRepository;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
