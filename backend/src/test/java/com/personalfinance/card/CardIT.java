@@ -48,6 +48,22 @@ class CardIT {
     }
 
     @Test
+    void echoesTheLimitWithTwoDecimals() throws Exception {
+        var client = ApiClient.loggedIn(port);
+
+        var created = client.postJson("/api/cards", card("Escala", "100", 1, 2));
+
+        assertThat(created.statusCode()).isEqualTo(201);
+        var json = JSON.readTree(created.body());
+        assertThat(json.get("limit").asString()).isEqualTo("100.00");
+        assertThat(json.get("availableLimit").asString()).isEqualTo("100.00");
+        var updated = client.putJson("/api/cards/" + json.get("id").asString(),
+                update("Escala", "1E+2", 1, 2, false));
+        assertThat(JSON.readTree(updated.body()).get("limit").asString()).isEqualTo("100.00");
+        assertThat(JSON.readTree(updated.body()).get("availableLimit").asString()).isEqualTo("100.00");
+    }
+
+    @Test
     void listsActiveCardsFirstThenByName() throws Exception {
         var client = ApiClient.loggedIn(port);
         client.postJson("/api/cards", card("Zeta", "100.00", 1, 10));

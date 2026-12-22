@@ -58,7 +58,7 @@ public class CreditCard {
     /** The values must already be validated: the limit is positive with at most two decimals. */
     public void update(String name, BigDecimal limit, int closingDay, int dueDay, boolean archived) {
         this.name = name;
-        this.limit = limit;
+        this.limit = limit.setScale(2);
         this.closingDay = closingDay;
         this.dueDay = dueDay;
         this.archived = archived;
