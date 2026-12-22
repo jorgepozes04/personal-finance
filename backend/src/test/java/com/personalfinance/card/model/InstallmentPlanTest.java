@@ -131,6 +131,21 @@ class InstallmentPlanTest {
         assertThat(InstallmentPlan.hasAtLeastOneCentEach(new BigDecimal("0.23"), 24)).isFalse();
     }
 
+    @Test
+    void oneMonthLaterMovesEveryInstallmentAndRecomputesTheDatesWithTheDays() {
+        var later = InstallmentPlan.oneMonthLater(
+                InstallmentPlan.of(new BigDecimal("100.00"), 2, LocalDate.of(2026, 12, 29), 31, 10), 31, 10);
+
+        assertThat(later).extracting(PlannedInstallment::number).containsExactly(1, 2);
+        assertThat(amounts(later)).containsExactly("50.00", "50.00");
+        assertThat(later).extracting(PlannedInstallment::closingOn).containsExactly(LocalDate.of(2027, 1, 31),
+                LocalDate.of(2027, 2, 28));
+        assertThat(later).extracting(PlannedInstallment::dueOn).containsExactly(LocalDate.of(2027, 2, 10),
+                LocalDate.of(2027, 3, 10));
+        assertThat(later).extracting(PlannedInstallment::dueMonth).containsExactly(YearMonth.of(2027, 2),
+                YearMonth.of(2027, 3));
+    }
+
     private static List<PlannedInstallment> plan(String amount, int count) {
         return InstallmentPlan.of(new BigDecimal(amount), count, DECEMBER_17, 25, 5);
     }

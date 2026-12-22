@@ -61,4 +61,17 @@ public final class InstallmentPlan {
         }
         return List.copyOf(plan);
     }
+
+    /**
+     * The same installments, each in the invoice that closes one month later, with the dates given by the days. Used
+     * when the first invoice of the plan exists and its stored closing is not after the purchase: it was created with
+     * other days, and by rule 3 the purchase belongs to the next one.
+     */
+    public static List<PlannedInstallment> oneMonthLater(List<PlannedInstallment> plan, int closingDay, int dueDay) {
+        return plan.stream().map(p -> {
+            var closingOn = InvoiceDates.closingOn(closingDay, YearMonth.from(p.closingOn()).plusMonths(1));
+            var dueOn = InvoiceDates.dueOnAfterClosing(closingDay, dueDay, closingOn);
+            return new PlannedInstallment(p.number(), p.amount(), YearMonth.from(dueOn), closingOn, dueOn);
+        }).toList();
+    }
 }

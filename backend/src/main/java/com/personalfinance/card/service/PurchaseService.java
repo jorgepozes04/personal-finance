@@ -2,8 +2,10 @@ package com.personalfinance.card.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.hibernate.Hibernate;
@@ -30,10 +32,17 @@ import com.personalfinance.shared.validation.FieldMessages;
 /**
  * Purchases and their installments. Every write locks the purchase first, then the invoices involved, in due-month
  * order; invoices left without installments are removed. With the invoices locked, a purchase in a paid invoice is
- * refused (rule 9), and so is one that would land in a paid invoice.
+ * refused (rule 9), and so is one that would land in a paid invoice. A purchase never lands in an invoice whose stored
+ * closing is on or before its date (rule 3), even when the card's days changed after that invoice was created.
  */
 @Service
 public class PurchaseService {
+
+    /**
+     * How many months a plan moves at most. A stored invoice closes at most about a month before its due month, so
+     * two moves always reach one that closes after the purchase.
+     */
+    private static final int MAX_SHIFTS = 3;
 
     private final PurchaseRepository purchases;
     private final InvoiceRepository invoices;
@@ -61,12 +70,11 @@ public class PurchaseService {
     public CardPurchase create(UUID userId, PurchaseRequest request) {
         var card = cards.requireUsable(userId, request.cardId(), null);
         var category = requireExpenseCategory(userId, request.categoryId(), null);
-        var plan = plan(request, card);
-        var invoicesByMonth = invoices.lockForPurchase(userId, card.getId(), plan);
-        refuseIfAnyPaid(invoicesByMonth.values());
+        var locked = lockPlan(userId, card, plan(request, card), request.purchasedOn(), List.of());
+        refuseIfAnyPaid(locked.invoicesByMonth().values());
         var purchase = new CardPurchase(userId, card.getId(), category, request.description(), request.amount(),
                 request.installmentCount(), request.purchasedOn());
-        purchase.addInstallments(plan, invoicesByMonth);
+        purchase.addInstallments(locked.plan(), locked.invoicesByMonth());
         return purchases.saveAndFlush(purchase);
     }
 
@@ -76,17 +84,16 @@ public class PurchaseService {
         var purchase = findForUpdate(userId, id);
         var card = cards.requireUsable(userId, request.cardId(), cards.get(userId, purchase.getCardId()));
         var category = requireExpenseCategory(userId, request.categoryId(), purchase.getCategory());
-        var plan = plan(request, card);
         var oldInvoiceIds = purchases.findInvoiceIds(userId, id);
-        var invoicesByMonth = invoices.lockForPurchase(userId, card.getId(), plan, oldInvoiceIds);
+        var locked = lockPlan(userId, card, plan(request, card), request.purchasedOn(), oldInvoiceIds);
         requireUnlocked(userId, oldInvoiceIds);
-        refuseIfAnyPaid(invoicesByMonth.values());
+        refuseIfAnyPaid(locked.invoicesByMonth().values());
 
         purchase.clearInstallments();
         purchases.flush();
         purchase.update(card.getId(), category, request.description(), request.amount(), request.installmentCount(),
                 request.purchasedOn());
-        purchase.addInstallments(plan, invoicesByMonth);
+        purchase.addInstallments(locked.plan(), locked.invoicesByMonth());
         purchases.saveAndFlush(purchase);
         removeEmpty(userId, oldInvoiceIds);
         return purchase;
@@ -130,6 +137,31 @@ public class PurchaseService {
         }
         return InstallmentPlan.of(request.amount(), request.installmentCount(), request.purchasedOn(),
                 card.getClosingDay(), card.getDueDay());
+    }
+
+    /**
+     * Locks the invoices of the plan, and {@code otherInvoiceIds} with them. An invoice keeps the dates it was created
+     * with, so after the card's days change the first invoice of the plan may already exist and have closed on or
+     * before the purchase date. By rule 3 the purchase then belongs to the following invoice: the plan moves one month
+     * later and the invoices are locked again, until its first invoice closes after the purchase.
+     */
+    private LockedPlan lockPlan(UUID userId, CreditCard card, List<PlannedInstallment> plan, LocalDate purchasedOn,
+            List<UUID> otherInvoiceIds) {
+        for (var shift = 0; ; shift++) {
+            var invoicesByMonth = invoices.lockForPurchase(userId, card.getId(), plan, otherInvoiceIds);
+            var first = invoicesByMonth.get(plan.get(0).dueMonth());
+            if (first.getClosingOn().isAfter(purchasedOn)) {
+                return new LockedPlan(plan, invoicesByMonth);
+            }
+            if (shift == MAX_SHIFTS) {
+                throw new IllegalStateException("Invoices of card " + card.getId() + " close too early for a purchase"
+                        + " on " + purchasedOn);
+            }
+            plan = InstallmentPlan.oneMonthLater(plan, card.getClosingDay(), card.getDueDay());
+        }
+    }
+
+    private record LockedPlan(List<PlannedInstallment> plan, Map<YearMonth, Invoice> invoicesByMonth) {
     }
 
     /** The invoices were just locked, so their payment is the latest one. */

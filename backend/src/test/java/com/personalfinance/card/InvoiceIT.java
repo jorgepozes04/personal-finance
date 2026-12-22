@@ -328,6 +328,80 @@ class InvoiceIT {
     }
 
     @Test
+    void purchaseAfterTheStoredClosingSkipsAnInvoiceCreatedBeforeTheDaysChanged() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var card = card(client, "Nubank", "5000.00", 25, 5);
+        var food = categoryId(client, "Alimentação");
+        buy(client, card, "TV", "100", 1, "2026-12-17", food);
+        changeDays(client, card, 10, 20);
+        clock.set(LocalDateTime.of(2026, 12, 30, 12, 0));
+
+        var late = buy(client, card, "Depois", "30", 1, "2026-12-29", food);
+
+        assertThat(late.get("installments").get(0).get("dueMonth").asString()).isEqualTo("2027-02");
+        assertThat(summaries(read(client.get("/api/cards/" + card + "/invoices")))).containsExactly(
+                "Nubank 2027-01 closes 2026-12-25 due 2027-01-05 total 100.00 CLOSED",
+                "Nubank 2027-02 closes 2027-02-10 due 2027-02-20 total 30.00 OPEN");
+    }
+
+    @Test
+    void purchaseAfterTheStoredClosingOfAPaidInvoiceGoesToTheNextOne() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var card = card(client, "Nubank", "5000.00", 25, 5);
+        var food = categoryId(client, "Alimentação");
+        var january = buy(client, card, "TV", "100", 2, "2026-12-17", food)
+                .get("installments").get(0).get("invoiceId").asString();
+        changeDays(client, card, 10, 20);
+        clock.set(LocalDateTime.of(2026, 12, 30, 12, 0));
+        assertThat(client.putJson("/api/invoices/" + january + "/payment", payment("2026-12-26")).statusCode())
+                .isEqualTo(200);
+
+        var response = client.postJson("/api/purchases", purchase(card, "Depois", "30", 1, "2026-12-29", food));
+
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+        assertThat(read(response).get("installments").get(0).get("dueMonth").asString()).isEqualTo("2027-02");
+        assertThat(summaries(read(client.get("/api/cards/" + card + "/invoices")))).containsExactly(
+                "Nubank 2027-01 closes 2026-12-25 due 2027-01-05 total 50.00 PAID",
+                "Nubank 2027-02 closes 2027-01-25 due 2027-02-05 total 80.00 OPEN");
+    }
+
+    @Test
+    void purchaseBeforeTheStoredClosingStillGoesToThatInvoiceAfterTheDaysChanged() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var card = card(client, "Nubank", "5000.00", 25, 5);
+        var food = categoryId(client, "Alimentação");
+        buy(client, card, "TV", "100", 1, "2026-12-17", food);
+        changeDays(client, card, 10, 20);
+        clock.set(LocalDateTime.of(2026, 12, 30, 12, 0));
+
+        var early = buy(client, card, "Antes", "30", 1, "2026-12-24", food);
+
+        assertThat(early.get("installments").get(0).get("dueMonth").asString()).isEqualTo("2027-01");
+        assertThat(summaries(read(client.get("/api/cards/" + card + "/invoices")))).containsExactly(
+                "Nubank 2027-01 closes 2026-12-25 due 2027-01-05 total 130.00 CLOSED");
+    }
+
+    @Test
+    void editingAPurchaseToAfterTheStoredClosingSkipsThatInvoice() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var card = card(client, "Nubank", "5000.00", 25, 5);
+        var food = categoryId(client, "Alimentação");
+        buy(client, card, "TV", "100", 1, "2026-12-17", food);
+        var moved = buy(client, card, "Movida", "30", 1, "2026-12-18", food);
+        changeDays(client, card, 10, 20);
+        clock.set(LocalDateTime.of(2026, 12, 30, 12, 0));
+
+        var edited = client.putJson("/api/purchases/" + moved.get("id").asString(),
+                purchase(card, "Movida", "30", 1, "2026-12-29", food));
+
+        assertThat(edited.statusCode()).as(edited.body()).isEqualTo(200);
+        assertThat(read(edited).get("installments").get(0).get("dueMonth").asString()).isEqualTo("2027-02");
+        assertThat(summaries(read(client.get("/api/cards/" + card + "/invoices")))).containsExactly(
+                "Nubank 2027-01 closes 2026-12-25 due 2027-01-05 total 100.00 CLOSED",
+                "Nubank 2027-02 closes 2027-02-10 due 2027-02-20 total 30.00 OPEN");
+    }
+
+    @Test
     void availableLimitIsTheLimitMinusTheUnpaidInvoices() throws Exception {
         var client = ApiClient.loggedIn(port);
         var card = card(client, "Nubank", "5000.00", 25, 5);
@@ -419,6 +493,12 @@ class InvoiceIT {
                 + " ORDER BY purchase_id, number", (row, n) -> row.getString("invoice_id") + " "
                         + row.getString("purchase_id") + " " + row.getInt("number") + " "
                         + row.getBigDecimal("amount").toPlainString(), userId(client));
+    }
+
+    private static void changeDays(ApiClient client, String cardId, int closingDay, int dueDay) {
+        var response = client.putJson("/api/cards/" + cardId, "{\"name\":\"Nubank\",\"limit\":\"5000.00\","
+                + "\"closingDay\":" + closingDay + ",\"dueDay\":" + dueDay + ",\"archived\":false}");
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
     }
 
     /** Each card as "name availableLimit", in the list's order. */

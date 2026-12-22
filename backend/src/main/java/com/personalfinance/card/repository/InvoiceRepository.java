@@ -26,7 +26,10 @@ import com.personalfinance.card.model.InvoiceSummary;
  *
  * <p>The lock on invoice rows serializes everything that changes an invoice: purchases that land in it or leave it,
  * and payments. Rows are always locked in due-month order, in one statement, so two requests never wait for each
- * other in a cycle. Lock before loading any {@link Invoice} in the transaction: a locking query returns an entity that
+ * other in a cycle. A purchase whose plan moves one month later ({@code PurchaseService}) locks a second time, while
+ * holding the first set: the only new row is the month after its last installment, so the order still holds, except
+ * when an edited purchase leaves invoices due after that month; PostgreSQL then detects a cycle, if one forms, and
+ * fails one of the two requests. Lock before loading any {@link Invoice} in the transaction: a locking query returns an entity that
  * is already loaded as it is, without the values that were committed while it waited.
  */
 public interface InvoiceRepository extends Repository<Invoice, UUID> {
