@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
@@ -127,6 +128,25 @@ class PurchaseIT {
 
         assertThat(installments(before)).containsExactly("1 10.00 2027-01");
         assertThat(installments(onClosing)).containsExactly("1 10.00 2027-02");
+    }
+
+    @Test
+    void inShortMonthsAnInvoiceMayBeDueOnItsClosingDay() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var card = card(client, "Fim do mês", 30, 31);
+        var food = categoryId(client, "Alimentação");
+
+        var response = client.postJson("/api/purchases", purchase(card, "Notebook", "1200", 12, "2026-12-17", food));
+
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+        var rows = jdbcTemplate.query("SELECT due_month, closing_on <= due_on AS ordered FROM invoices"
+                + " WHERE card_id = ? ORDER BY due_month",
+                (row, n) -> row.getObject("due_month", LocalDate.class) + " " + row.getBoolean("ordered"),
+                UUID.fromString(card));
+        assertThat(rows).containsExactlyElementsOf(IntStream.range(0, 12)
+                .mapToObj(m -> LocalDate.of(2026, 12, 1).plusMonths(m) + " true").toList());
+        assertThat(invoices(card)).contains("2027-02-01 closes 2027-02-28 due 2027-02-28 total 100.00",
+                "2027-04-01 closes 2027-04-30 due 2027-04-30 total 100.00");
     }
 
     @Test

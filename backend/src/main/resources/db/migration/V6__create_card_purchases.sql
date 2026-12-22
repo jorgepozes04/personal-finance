@@ -14,7 +14,8 @@ CREATE TABLE invoices (
     CONSTRAINT invoices_card_due_month_key UNIQUE (card_id, due_month),
     UNIQUE (id, user_id),
     CHECK (due_month = due_on - (extract(day FROM due_on)::integer - 1)),
-    CHECK (closing_on < due_on)
+    -- In short months the due day can be clamped onto the closing day (closing 30, due 31 in April).
+    CHECK (closing_on <= due_on)
 );
 
 CREATE TABLE card_purchases (

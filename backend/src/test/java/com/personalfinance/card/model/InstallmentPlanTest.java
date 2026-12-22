@@ -97,6 +97,17 @@ class InstallmentPlanTest {
     }
 
     @Test
+    void inShortMonthsAnInvoiceMayBeDueOnItsClosingDayAndDueMonthsStayDistinct() {
+        var plan = InstallmentPlan.of(new BigDecimal("120.00"), 12, LocalDate.of(2027, 4, 10), 30, 31);
+
+        assertThat(plan.getFirst().closingOn()).isEqualTo(LocalDate.of(2027, 4, 30));
+        assertThat(plan.getFirst().dueOn()).isEqualTo(LocalDate.of(2027, 4, 30));
+        assertThat(plan).extracting(PlannedInstallment::dueMonth).containsExactlyElementsOf(
+                IntStream.range(0, 12).mapToObj(m -> YearMonth.of(2027, 4).plusMonths(m)).toList());
+        assertThat(plan).allMatch(p -> !p.closingOn().isAfter(p.dueOn()));
+    }
+
+    @Test
     void laterInstallmentsKeepTheClampingOfEachMonth() {
         var plan = InstallmentPlan.of(new BigDecimal("30.00"), 3, LocalDate.of(2027, 1, 5), 31, 5);
 
