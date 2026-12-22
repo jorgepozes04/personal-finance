@@ -28,7 +28,8 @@ import com.personalfinance.shared.exception.NotFoundException;
 public class CardService {
 
     private static final String UNIQUE_NAME = "credit_cards_user_name_key";
-    private static final List<String> CARD_IN_USE = List.of("card_purchases_card_fkey", "invoices_card_fkey");
+    /** The foreign keys from purchases and invoices to the card. */
+    static final List<String> CARD_FOREIGN_KEYS = List.of("card_purchases_card_fkey", "invoices_card_fkey");
 
     private final CardRepository cards;
     private final PurchaseRepository purchases;
@@ -87,7 +88,7 @@ public class CardService {
             cards.delete(card);
             cards.flush();
         } catch (DataIntegrityViolationException e) {
-            if (CARD_IN_USE.stream().anyMatch(name -> Constraints.isViolated(e, name))) {
+            if (CARD_FOREIGN_KEYS.stream().anyMatch(name -> Constraints.isViolated(e, name))) {
                 throw new ConflictException(CardMessages.HAS_PURCHASES, e);
             }
             throw e;

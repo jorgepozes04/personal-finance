@@ -431,6 +431,26 @@ class PurchaseIT {
     }
 
     @Test
+    void purchaseOnACardDeletedMeanwhileIsRefusedAsAnUnknownCard() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var card = card(client, "Nubank", 25, 5);
+        var food = categoryId(client, "Alimentação");
+        var executor = Executors.newCachedThreadPool();
+        try (var lock = new RowLock(dataSource, "credit_cards", card)) {
+            var created = executor.submit(() -> client.postJson("/api/purchases",
+                    purchase(card, "Mercado", "50", 1, "2026-12-17", food)));
+            RowLock.awaitWaiters(jdbcTemplate, "invoices", 1);
+            lock.execute("DELETE FROM credit_cards WHERE id = ?::uuid");
+            lock.commit();
+
+            assertError(created.get(), "cardId", CARD);
+            assertThat(purchaseCount(client)).isZero();
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     void unknownPurchaseAnswers404() throws Exception {
         var client = ApiClient.loggedIn(port);
         var card = card(client, "Nubank", 25, 5);

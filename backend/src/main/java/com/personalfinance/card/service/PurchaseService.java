@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.hibernate.Hibernate;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,10 +21,12 @@ import com.personalfinance.card.model.InstallmentPlan.PlannedInstallment;
 import com.personalfinance.card.model.Invoice;
 import com.personalfinance.card.repository.InvoiceRepository;
 import com.personalfinance.card.repository.PurchaseRepository;
+import com.personalfinance.card.validation.CardMessages;
 import com.personalfinance.card.validation.PurchaseMessages;
 import com.personalfinance.category.model.Category;
 import com.personalfinance.category.model.CategoryType;
 import com.personalfinance.category.service.CategoryService;
+import com.personalfinance.shared.database.Constraints;
 import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
@@ -70,12 +73,16 @@ public class PurchaseService {
     public CardPurchase create(UUID userId, PurchaseRequest request) {
         var card = cards.requireUsable(userId, request.cardId(), null);
         var category = requireExpenseCategory(userId, request.categoryId(), null);
-        var locked = lockPlan(userId, card, plan(request, card), request.purchasedOn(), List.of());
-        refuseIfAnyPaid(locked.invoicesByMonth().values());
-        var purchase = new CardPurchase(userId, card.getId(), category, request.description(), request.amount(),
-                request.installmentCount(), request.purchasedOn());
-        purchase.addInstallments(locked.plan(), locked.invoicesByMonth());
-        return purchases.saveAndFlush(purchase);
+        try {
+            var locked = lockPlan(userId, card, plan(request, card), request.purchasedOn(), List.of());
+            refuseIfAnyPaid(locked.invoicesByMonth().values());
+            var purchase = new CardPurchase(userId, card.getId(), category, request.description(), request.amount(),
+                    request.installmentCount(), request.purchasedOn());
+            purchase.addInstallments(locked.plan(), locked.invoicesByMonth());
+            return purchases.saveAndFlush(purchase);
+        } catch (DataIntegrityViolationException e) {
+            throw cardDeletedMeanwhile(e);
+        }
     }
 
     /** Replaces the installments. The invoices the purchase leaves are removed when left empty. */
@@ -85,16 +92,20 @@ public class PurchaseService {
         var card = cards.requireUsable(userId, request.cardId(), cards.get(userId, purchase.getCardId()));
         var category = requireExpenseCategory(userId, request.categoryId(), purchase.getCategory());
         var oldInvoiceIds = purchases.findInvoiceIds(userId, id);
-        var locked = lockPlan(userId, card, plan(request, card), request.purchasedOn(), oldInvoiceIds);
-        requireUnlocked(userId, oldInvoiceIds);
-        refuseIfAnyPaid(locked.invoicesByMonth().values());
+        try {
+            var locked = lockPlan(userId, card, plan(request, card), request.purchasedOn(), oldInvoiceIds);
+            requireUnlocked(userId, oldInvoiceIds);
+            refuseIfAnyPaid(locked.invoicesByMonth().values());
 
-        purchase.clearInstallments();
-        purchases.flush();
-        purchase.update(card.getId(), category, request.description(), request.amount(), request.installmentCount(),
-                request.purchasedOn());
-        purchase.addInstallments(locked.plan(), locked.invoicesByMonth());
-        purchases.saveAndFlush(purchase);
+            purchase.clearInstallments();
+            purchases.flush();
+            purchase.update(card.getId(), category, request.description(), request.amount(),
+                    request.installmentCount(), request.purchasedOn());
+            purchase.addInstallments(locked.plan(), locked.invoicesByMonth());
+            purchases.saveAndFlush(purchase);
+        } catch (DataIntegrityViolationException e) {
+            throw cardDeletedMeanwhile(e);
+        }
         removeEmpty(userId, oldInvoiceIds);
         return purchase;
     }
@@ -162,6 +173,17 @@ public class PurchaseService {
     }
 
     private record LockedPlan(List<PlannedInstallment> plan, Map<YearMonth, Invoice> invoicesByMonth) {
+    }
+
+    /**
+     * The card was found usable, but deleted before its invoice or purchase was inserted: the foreign keys refuse
+     * them, and the request is answered as if the card had never existed. Other violations are rethrown.
+     */
+    private static RuntimeException cardDeletedMeanwhile(DataIntegrityViolationException e) {
+        if (CardService.CARD_FOREIGN_KEYS.stream().anyMatch(name -> Constraints.isViolated(e, name))) {
+            return new InvalidFieldException("cardId", CardMessages.REQUIRED);
+        }
+        return e;
     }
 
     /** The invoices were just locked, so their payment is the latest one. */
