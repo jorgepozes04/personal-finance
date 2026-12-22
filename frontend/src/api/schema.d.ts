@@ -100,6 +100,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPurchase"];
+        put: operations["updatePurchase"];
+        post?: never;
+        delete: operations["deletePurchase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recurring-rules": {
         parameters: {
             query?: never;
@@ -244,6 +276,41 @@ export interface components {
             dueOn: string;
             /** Format: date */
             settledOn?: string;
+        };
+        PurchaseInstallmentResponse: {
+            amount: string;
+            dueMonth: string;
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: int32 */
+            number: number;
+        };
+        PurchaseRequest: {
+            amount: string;
+            /** Format: uuid */
+            cardId: string;
+            /** Format: uuid */
+            categoryId: string;
+            description: string;
+            /** Format: int32 */
+            installmentCount: number;
+            /** Format: date */
+            purchasedOn: string;
+        };
+        PurchaseResponse: {
+            amount: string;
+            /** Format: uuid */
+            cardId: string;
+            category: components["schemas"]["CategoryResponse"];
+            description: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            installmentCount: number;
+            installments: components["schemas"]["PurchaseInstallmentResponse"][];
+            locked: boolean;
+            /** Format: date */
+            purchasedOn: string;
         };
         RecurringRuleRequest: {
             amount: string;
@@ -555,6 +622,98 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["CategoryResponse"];
                 };
+            };
+        };
+    };
+    createPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseResponse"];
+                };
+            };
+        };
+    };
+    getPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseResponse"];
+                };
+            };
+        };
+    };
+    updatePurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseResponse"];
+                };
+            };
+        };
+    };
+    deletePurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

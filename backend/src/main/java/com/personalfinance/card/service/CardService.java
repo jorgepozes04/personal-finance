@@ -8,13 +8,16 @@ import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.personalfinance.card.dto.CardRequest;
 import com.personalfinance.card.dto.UpdateCardRequest;
 import com.personalfinance.card.model.CreditCard;
 import com.personalfinance.card.repository.CardRepository;
+import com.personalfinance.card.repository.PurchaseRepository;
 import com.personalfinance.card.validation.CardMessages;
 import com.personalfinance.shared.database.Constraints;
+import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
 
@@ -22,11 +25,14 @@ import com.personalfinance.shared.exception.NotFoundException;
 public class CardService {
 
     private static final String UNIQUE_NAME = "credit_cards_user_name_key";
+    private static final List<String> CARD_IN_USE = List.of("card_purchases_card_fkey", "invoices_card_fkey");
 
     private final CardRepository cards;
+    private final PurchaseRepository purchases;
 
-    public CardService(CardRepository cards) {
+    public CardService(CardRepository cards, PurchaseRepository purchases) {
         this.cards = cards;
+        this.purchases = purchases;
     }
 
     /** Active cards first, then by name ignoring case, then by id. */
@@ -54,9 +60,22 @@ public class CardService {
         return save(card);
     }
 
+    /** A card with purchases can only be archived. The foreign keys also refuse a purchase that arrives meanwhile. */
+    @Transactional
     public void delete(UUID userId, UUID id) {
-        cards.delete(get(userId, id));
-        cards.flush();
+        var card = get(userId, id);
+        if (purchases.existsByUserIdAndCardId(userId, id)) {
+            throw new ConflictException(CardMessages.HAS_PURCHASES);
+        }
+        try {
+            cards.delete(card);
+            cards.flush();
+        } catch (DataIntegrityViolationException e) {
+            if (CARD_IN_USE.stream().anyMatch(name -> Constraints.isViolated(e, name))) {
+                throw new ConflictException(CardMessages.HAS_PURCHASES, e);
+            }
+            throw e;
+        }
     }
 
     /** The card must be the user's own, and not archived unless it is {@code current}, which may be null. */
