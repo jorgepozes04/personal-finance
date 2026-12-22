@@ -5,9 +5,7 @@ import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -15,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.personalfinance.card.dto.CardRequest;
 import com.personalfinance.card.dto.UpdateCardRequest;
+import com.personalfinance.card.model.CardSummary;
 import com.personalfinance.card.model.CreditCard;
 import com.personalfinance.card.repository.CardRepository;
 import com.personalfinance.card.repository.CardRepository.AvailableLimit;
@@ -39,20 +38,14 @@ public class CardService {
         this.purchases = purchases;
     }
 
-    /** Active cards first, then by name ignoring case, then by id. */
-    public List<CreditCard> list(UUID userId) {
-        return cards.findByUserId(userId).stream()
-                .sorted(Comparator.comparing(CreditCard::isArchived)
-                        .thenComparing(CreditCard::getName, nameOrder())
-                        .thenComparing(CreditCard::getId))
-                .toList();
-    }
-
-    /** The available limit of each of the user's cards, by card id. */
+    /** With their available limits. Active cards first, then by name ignoring case, then by id. */
     @Transactional(readOnly = true)
-    public Map<UUID, BigDecimal> availableLimits(UUID userId) {
-        return cards.findAvailableLimits(userId).stream()
-                .collect(Collectors.toMap(AvailableLimit::getCardId, AvailableLimit::getAmount));
+    public List<CardSummary> list(UUID userId) {
+        return cards.findSummaries(userId).stream()
+                .sorted(Comparator.comparing((CardSummary s) -> s.card().isArchived())
+                        .thenComparing(s -> s.card().getName(), nameOrder())
+                        .thenComparing(s -> s.card().getId()))
+                .toList();
     }
 
     /** The limit minus the installments in unpaid invoices. */

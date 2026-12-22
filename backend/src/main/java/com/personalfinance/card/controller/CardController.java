@@ -36,9 +36,8 @@ public class CardController {
 
     @GetMapping
     public List<CardResponse> list(@AuthenticationPrincipal AuthenticatedUser user) {
-        var availableLimits = service.availableLimits(user.id());
         return service.list(user.id()).stream()
-                .map(card -> CardResponse.from(card, availableLimits.get(card.getId()))).toList();
+                .map(summary -> CardResponse.from(summary.card(), summary.availableLimit())).toList();
     }
 
     @GetMapping("/{id}")
