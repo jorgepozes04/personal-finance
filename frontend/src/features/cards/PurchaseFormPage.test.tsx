@@ -9,6 +9,7 @@ import {
   deferred,
   json,
   networkFailure,
+  queryClient,
   renderLoggedIn,
   routes,
   type UserEvents,
@@ -245,12 +246,18 @@ describe('creating a purchase', () => {
     const user = await openNew()
     await fill(user, 'Sofá', '100')
     const before = countOf(CARDS)
+    // Not on screen, so they are only marked stale: another card, other months, an invoice and a purchase.
+    const others = [['card', 'k9'], ['invoices', '2027-06'], ['invoice', 'i9'], ['purchase', 'p9']]
+    others.forEach((queryKey) => queryClient.setQueryData(queryKey, {}))
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() => expect(location()).toBe('/cartoes/k1'))
     await waitFor(() => expect(countOf('GET /api/cards/k1/invoices')).toBeGreaterThan(0))
-    expect(countOf(CARDS)).toBeGreaterThanOrEqual(before)
+    expect(countOf(CARDS)).toBeGreaterThan(before)
+    others.forEach((queryKey) =>
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated, queryKey.join(' ')).toBe(true),
+    )
   })
 
   it('checks the card, the amount and the date before sending, focusing the first', async () => {
