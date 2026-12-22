@@ -60,7 +60,9 @@ public class InvoiceService {
         return InvoiceDetailResponse.from(response(userId, id), invoices.findInstallments(userId, id));
     }
 
-    /** Only from the closing date, with a date not in the future. Paying a paid invoice replaces the date. */
+    /**
+     * Only from the closing date, with a date from the closing date to today. Paying a paid invoice replaces the date.
+     */
     @Transactional
     public InvoiceResponse pay(UUID userId, UUID id, LocalDate paidOn) {
         var today = LocalDate.now(clock);
@@ -70,6 +72,9 @@ public class InvoiceService {
         var invoice = lock(userId, id);
         if (today.isBefore(invoice.getClosingOn())) {
             throw new ConflictException(InvoiceMessages.NOT_CLOSED);
+        }
+        if (paidOn.isBefore(invoice.getClosingOn())) {
+            throw new InvalidFieldException("paidOn", InvoiceMessages.BEFORE_CLOSING);
         }
         invoice.pay(paidOn);
         return response(userId, id);

@@ -39,6 +39,7 @@ class InvoiceIT {
     private static final String DATE = "Informe uma data válida.";
     private static final String FUTURE = "A data não pode estar no futuro.";
     private static final String NOT_CLOSED = "A fatura ainda não fechou.";
+    private static final String BEFORE_CLOSING = "O pagamento não pode ser antes do fechamento da fatura.";
     private static final String NOT_FOUND = "Fatura não encontrada.";
     private static final String CARD_NOT_FOUND = "Cartão não encontrado.";
     private static final String LANDS_IN_PAID = "A compra cairia numa fatura já paga. Desfaça o pagamento dela antes.";
@@ -208,6 +209,23 @@ class InvoiceIT {
         assertThat(client.putJson(path, "{\"paidOn\":").statusCode()).isEqualTo(400);
         assertThat(read(client.get("/api/invoices/" + id)).get("paidOn").isNull()).isTrue();
         assertThat(client.putJson(path, payment("2026-12-26")).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void paymentDateCannotBeBeforeTheClosingDate() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var card = card(client, "Nubank", "5000.00", 25, 5);
+        var id = buy(client, card, "TV", "300", 1, "2026-12-17", categoryId(client, "Alimentação"))
+                .get("installments").get(0).get("invoiceId").asString();
+        var path = "/api/invoices/" + id + "/payment";
+        clock.set(LocalDateTime.of(2026, 12, 28, 12, 0));
+
+        assertError(client.putJson(path, payment("2026-12-24")), "paidOn", BEFORE_CLOSING);
+        assertThat(read(client.get("/api/invoices/" + id)).get("paidOn").isNull()).isTrue();
+
+        var onClosing = client.putJson(path, payment("2026-12-25"));
+        assertThat(onClosing.statusCode()).as(onClosing.body()).isEqualTo(200);
+        assertThat(read(onClosing).get("paidOn").asString()).isEqualTo("2026-12-25");
     }
 
     @Test
