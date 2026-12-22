@@ -1,10 +1,13 @@
 package com.personalfinance.card.service;
 
+import java.math.BigDecimal;
 import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -14,6 +17,7 @@ import com.personalfinance.card.dto.CardRequest;
 import com.personalfinance.card.dto.UpdateCardRequest;
 import com.personalfinance.card.model.CreditCard;
 import com.personalfinance.card.repository.CardRepository;
+import com.personalfinance.card.repository.CardRepository.AvailableLimit;
 import com.personalfinance.card.repository.PurchaseRepository;
 import com.personalfinance.card.validation.CardMessages;
 import com.personalfinance.shared.database.Constraints;
@@ -37,13 +41,32 @@ public class CardService {
 
     /** Active cards first, then by name ignoring case, then by id. */
     public List<CreditCard> list(UUID userId) {
-        var collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
-        collator.setStrength(Collator.SECONDARY);
         return cards.findByUserId(userId).stream()
                 .sorted(Comparator.comparing(CreditCard::isArchived)
-                        .thenComparing(CreditCard::getName, collator)
+                        .thenComparing(CreditCard::getName, nameOrder())
                         .thenComparing(CreditCard::getId))
                 .toList();
+    }
+
+    /** The available limit of each of the user's cards, by card id. */
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> availableLimits(UUID userId) {
+        return cards.findAvailableLimits(userId).stream()
+                .collect(Collectors.toMap(AvailableLimit::getCardId, AvailableLimit::getAmount));
+    }
+
+    /** The limit minus the installments in unpaid invoices. */
+    @Transactional(readOnly = true)
+    public BigDecimal availableLimit(UUID userId, UUID id) {
+        return cards.findAvailableLimit(userId, id).map(AvailableLimit::getAmount)
+                .orElseThrow(() -> new NotFoundException(CardMessages.NOT_FOUND));
+    }
+
+    /** Card names in Portuguese order, ignoring case. */
+    static Comparator<String> nameOrder() {
+        var collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
+        collator.setStrength(Collator.SECONDARY);
+        return collator::compare;
     }
 
     public CreditCard get(UUID userId, UUID id) {

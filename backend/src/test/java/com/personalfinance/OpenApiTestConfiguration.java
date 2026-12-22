@@ -26,7 +26,7 @@ public class OpenApiTestConfiguration {
      * {@code @Nullable}, so each one is listed here.
      */
     static final Set<String> NULLABLE = Set.of("TransactionResponse.settledOn", "TransactionResponse.ruleId",
-            "RecurringRuleResponse.endsOn");
+            "RecurringRuleResponse.endsOn", "InvoiceResponse.paidOn", "InvoiceDetailResponse.paidOn");
 
     static {
         // Amounts travel as strings ("1234.56"), so they never become a floating point number.

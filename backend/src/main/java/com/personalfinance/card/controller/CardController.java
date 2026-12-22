@@ -21,6 +21,7 @@ import com.personalfinance.auth.security.AuthenticatedUser;
 import com.personalfinance.card.dto.CardRequest;
 import com.personalfinance.card.dto.CardResponse;
 import com.personalfinance.card.dto.UpdateCardRequest;
+import com.personalfinance.card.model.CreditCard;
 import com.personalfinance.card.service.CardService;
 
 @RestController
@@ -35,30 +36,36 @@ public class CardController {
 
     @GetMapping
     public List<CardResponse> list(@AuthenticationPrincipal AuthenticatedUser user) {
-        return service.list(user.id()).stream().map(CardResponse::from).toList();
+        var availableLimits = service.availableLimits(user.id());
+        return service.list(user.id()).stream()
+                .map(card -> CardResponse.from(card, availableLimits.get(card.getId()))).toList();
     }
 
     @GetMapping("/{id}")
     public CardResponse get(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
-        return CardResponse.from(service.get(user.id(), id));
+        return response(user.id(), service.get(user.id(), id));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CardResponse create(@AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody CardRequest request) {
-        return CardResponse.from(service.create(user.id(), request));
+        return response(user.id(), service.create(user.id(), request));
     }
 
     @PutMapping("/{id}")
     public CardResponse update(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
             @Valid @RequestBody UpdateCardRequest request) {
-        return CardResponse.from(service.update(user.id(), id, request));
+        return response(user.id(), service.update(user.id(), id, request));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
         service.delete(user.id(), id);
+    }
+
+    private CardResponse response(UUID userId, CreditCard card) {
+        return CardResponse.from(card, service.availableLimit(userId, card.getId()));
     }
 }

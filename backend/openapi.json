@@ -98,6 +98,36 @@
         "tags" : [ "card-controller" ]
       }
     },
+    "/api/cards/{cardId}/invoices" : {
+      "get" : {
+        "operationId" : "listCardInvoices",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "cardId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/InvoiceResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invoice-controller" ]
+      }
+    },
     "/api/cards/{id}" : {
       "delete" : {
         "operationId" : "delete",
@@ -260,6 +290,124 @@
           }
         },
         "tags" : [ "category-controller" ]
+      }
+    },
+    "/api/invoices" : {
+      "get" : {
+        "operationId" : "listInvoices",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/InvoiceResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invoice-controller" ]
+      }
+    },
+    "/api/invoices/{id}" : {
+      "get" : {
+        "operationId" : "getInvoice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvoiceDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invoice-controller" ]
+      }
+    },
+    "/api/invoices/{id}/payment" : {
+      "delete" : {
+        "operationId" : "unpayInvoice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvoiceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invoice-controller" ]
+      },
+      "put" : {
+        "operationId" : "payInvoice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvoiceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "invoice-controller" ]
       }
     },
     "/api/purchases" : {
@@ -875,6 +1023,131 @@
           }
         },
         "required" : [ "amount", "categoryId", "description", "dueOn" ]
+      },
+      "InvoiceDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "cardName" : {
+            "type" : "string"
+          },
+          "closingOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dueMonth" : {
+            "type" : "string"
+          },
+          "dueOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "installments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InvoiceInstallmentResponse"
+            }
+          },
+          "paidOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "CLOSED", "OVERDUE", "PAID" ]
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "cardId", "cardName", "closingOn", "dueMonth", "dueOn", "id", "installments", "paidOn", "status", "total" ]
+      },
+      "InvoiceInstallmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "category" : {
+            "$ref" : "#/components/schemas/CategoryResponse"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "purchaseId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "purchasedOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "amount", "category", "count", "description", "number", "purchaseId", "purchasedOn" ]
+      },
+      "InvoiceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "cardName" : {
+            "type" : "string"
+          },
+          "closingOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dueMonth" : {
+            "type" : "string"
+          },
+          "dueOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "paidOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "CLOSED", "OVERDUE", "PAID" ]
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "cardId", "cardName", "closingOn", "dueMonth", "dueOn", "id", "paidOn", "status", "total" ]
+      },
+      "PaymentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "paidOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "paidOn" ]
       },
       "PurchaseInstallmentResponse" : {
         "type" : "object",

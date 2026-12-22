@@ -2,6 +2,7 @@ package com.personalfinance.card.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,19 +15,22 @@ import com.personalfinance.card.model.CardPurchase;
 import com.personalfinance.card.model.CreditCard;
 import com.personalfinance.card.model.InstallmentPlan;
 import com.personalfinance.card.model.InstallmentPlan.PlannedInstallment;
+import com.personalfinance.card.model.Invoice;
 import com.personalfinance.card.repository.InvoiceRepository;
 import com.personalfinance.card.repository.PurchaseRepository;
 import com.personalfinance.card.validation.PurchaseMessages;
 import com.personalfinance.category.model.Category;
 import com.personalfinance.category.model.CategoryType;
 import com.personalfinance.category.service.CategoryService;
+import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
 import com.personalfinance.shared.validation.FieldMessages;
 
 /**
  * Purchases and their installments. Every write locks the purchase first, then the invoices involved, in due-month
- * order; invoices left without installments are removed.
+ * order; invoices left without installments are removed. With the invoices locked, a purchase in a paid invoice is
+ * refused (rule 9), and so is one that would land in a paid invoice.
  */
 @Service
 public class PurchaseService {
@@ -59,6 +63,7 @@ public class PurchaseService {
         var category = requireExpenseCategory(userId, request.categoryId(), null);
         var plan = plan(request, card);
         var invoicesByMonth = invoices.lockForPurchase(userId, card.getId(), plan);
+        refuseIfAnyPaid(invoicesByMonth.values());
         var purchase = new CardPurchase(userId, card.getId(), category, request.description(), request.amount(),
                 request.installmentCount(), request.purchasedOn());
         purchase.addInstallments(plan, invoicesByMonth);
@@ -74,6 +79,8 @@ public class PurchaseService {
         var plan = plan(request, card);
         var oldInvoiceIds = purchases.findInvoiceIds(userId, id);
         var invoicesByMonth = invoices.lockForPurchase(userId, card.getId(), plan, oldInvoiceIds);
+        requireUnlocked(userId, oldInvoiceIds);
+        refuseIfAnyPaid(invoicesByMonth.values());
 
         purchase.clearInstallments();
         purchases.flush();
@@ -90,7 +97,9 @@ public class PurchaseService {
     public void delete(UUID userId, UUID id) {
         var purchase = findForUpdate(userId, id);
         var invoiceIds = purchases.findInvoiceIds(userId, id);
-        invoices.lockByIds(userId, invoiceIds);
+        if (invoices.lockByIds(userId, invoiceIds).stream().anyMatch(Invoice::isPaid)) {
+            throw new ConflictException(PurchaseMessages.LOCKED);
+        }
         purchases.delete(purchase);
         purchases.flush();
         removeEmpty(userId, invoiceIds);
@@ -121,6 +130,20 @@ public class PurchaseService {
         }
         return InstallmentPlan.of(request.amount(), request.installmentCount(), request.purchasedOn(),
                 card.getClosingDay(), card.getDueDay());
+    }
+
+    /** The invoices were just locked, so their payment is the latest one. */
+    private static void refuseIfAnyPaid(Collection<Invoice> lockedInvoices) {
+        if (lockedInvoices.stream().anyMatch(Invoice::isPaid)) {
+            throw new ConflictException(PurchaseMessages.LANDS_IN_PAID_INVOICE);
+        }
+    }
+
+    /** A purchase with an installment in a paid invoice cannot change (rule 9). Call it with the invoices locked. */
+    private void requireUnlocked(UUID userId, List<UUID> invoiceIds) {
+        if (!invoiceIds.isEmpty() && invoices.anyPaid(userId, invoiceIds)) {
+            throw new ConflictException(PurchaseMessages.LOCKED);
+        }
     }
 
     private void removeEmpty(UUID userId, List<UUID> invoiceIds) {

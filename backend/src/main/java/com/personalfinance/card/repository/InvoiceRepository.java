@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.Lock;
@@ -16,7 +17,9 @@ import org.springframework.data.repository.Repository;
 import jakarta.persistence.LockModeType;
 
 import com.personalfinance.card.model.InstallmentPlan.PlannedInstallment;
+import com.personalfinance.card.model.Installment;
 import com.personalfinance.card.model.Invoice;
+import com.personalfinance.card.model.InvoiceSummary;
 
 /**
  * Not a JpaRepository: owned tables must never be read by id alone (ADR 0004).
@@ -81,6 +84,32 @@ public interface InvoiceRepository extends Repository<Invoice, UUID> {
             + " ORDER BY i.dueMonth, i.id")
     List<Invoice> findForUpdate(UUID userId, UUID cardId, Collection<LocalDate> dueMonths,
             Collection<UUID> otherIds);
+
+    /** Whether any of the invoices is paid, read from the database: call it with the invoices locked. */
+    @Query("SELECT count(i) > 0 FROM Invoice i WHERE i.userId = :userId AND i.id IN :ids AND i.paidOn IS NOT NULL")
+    boolean anyPaid(UUID userId, Collection<UUID> ids);
+
+    String SUMMARY = "SELECT new com.personalfinance.card.model.InvoiceSummary(i, c.name,"
+            + " (SELECT coalesce(sum(n.amount), 0) FROM Installment n WHERE n.invoice = i))"
+            + " FROM Invoice i JOIN CreditCard c ON c.id = i.cardId AND c.userId = i.userId"
+            + " WHERE i.userId = :userId";
+
+    /** The card's invoices, by due month. */
+    @Query(SUMMARY + " AND i.cardId = :cardId ORDER BY i.dueMonth")
+    List<InvoiceSummary> findSummariesByCard(UUID userId, UUID cardId);
+
+    /** The invoices due in the month ({@code dueMonth} is its first day), of every card, in no particular order. */
+    @Query(SUMMARY + " AND i.dueMonth = :dueMonth")
+    List<InvoiceSummary> findSummariesByDueMonth(UUID userId, LocalDate dueMonth);
+
+    @Query(SUMMARY + " AND i.id = :id")
+    Optional<InvoiceSummary> findSummary(UUID userId, UUID id);
+
+    /** With their purchases and categories, by purchase date, description and number. */
+    @Query("SELECT n FROM Installment n JOIN FETCH n.purchase p JOIN FETCH p.category"
+            + " WHERE n.userId = :userId AND n.invoice.id = :invoiceId"
+            + " ORDER BY p.purchasedOn, p.description, n.number, n.id")
+    List<Installment> findInstallments(UUID userId, UUID invoiceId);
 
     /**
      * Removes those of the invoices that have no installment left and are not paid. Call it with the invoices locked

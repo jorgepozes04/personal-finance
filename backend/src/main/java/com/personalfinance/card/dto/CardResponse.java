@@ -16,9 +16,9 @@ public record CardResponse(
         int dueDay,
         boolean archived) {
 
-    /** The available limit is the limit minus the installments in unpaid invoices; until purchases exist, it is the limit. */
-    public static CardResponse from(CreditCard card) {
-        return new CardResponse(card.getId(), card.getName(), card.getLimit(), card.getLimit(), card.getClosingDay(),
+    /** {@code availableLimit} is the limit minus the installments in unpaid invoices, computed in the database. */
+    public static CardResponse from(CreditCard card, BigDecimal availableLimit) {
+        return new CardResponse(card.getId(), card.getName(), card.getLimit(), availableLimit, card.getClosingDay(),
                 card.getDueDay(), card.isArchived());
     }
 }

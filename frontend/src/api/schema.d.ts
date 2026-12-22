@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cards/{cardId}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCardInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cards/{id}": {
         parameters: {
             query?: never;
@@ -95,6 +111,54 @@ export interface paths {
         put: operations["update"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["payInvoice"];
+        post?: never;
+        delete: operations["unpayInvoice"];
         options?: never;
         head?: never;
         patch?: never;
@@ -276,6 +340,58 @@ export interface components {
             dueOn: string;
             /** Format: date */
             settledOn?: string;
+        };
+        InvoiceDetailResponse: {
+            /** Format: uuid */
+            cardId: string;
+            cardName: string;
+            /** Format: date */
+            closingOn: string;
+            dueMonth: string;
+            /** Format: date */
+            dueOn: string;
+            /** Format: uuid */
+            id: string;
+            installments: components["schemas"]["InvoiceInstallmentResponse"][];
+            /** Format: date */
+            paidOn: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED" | "OVERDUE" | "PAID";
+            total: string;
+        };
+        InvoiceInstallmentResponse: {
+            amount: string;
+            category: components["schemas"]["CategoryResponse"];
+            /** Format: int32 */
+            count: number;
+            description: string;
+            /** Format: int32 */
+            number: number;
+            /** Format: uuid */
+            purchaseId: string;
+            /** Format: date */
+            purchasedOn: string;
+        };
+        InvoiceResponse: {
+            /** Format: uuid */
+            cardId: string;
+            cardName: string;
+            /** Format: date */
+            closingOn: string;
+            dueMonth: string;
+            /** Format: date */
+            dueOn: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            paidOn: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED" | "OVERDUE" | "PAID";
+            total: string;
+        };
+        PaymentRequest: {
+            /** Format: date */
+            paidOn: string;
         };
         PurchaseInstallmentResponse: {
             amount: string;
@@ -487,6 +603,28 @@ export interface operations {
             };
         };
     };
+    listCardInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceResponse"][];
+                };
+            };
+        };
+    };
     get: {
         parameters: {
             query?: never;
@@ -621,6 +759,98 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CategoryResponse"];
+                };
+            };
+        };
+    };
+    listInvoices: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceResponse"][];
+                };
+            };
+        };
+    };
+    getInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceDetailResponse"];
+                };
+            };
+        };
+    };
+    payInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceResponse"];
+                };
+            };
+        };
+    };
+    unpayInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceResponse"];
                 };
             };
         };

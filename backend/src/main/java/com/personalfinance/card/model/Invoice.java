@@ -83,4 +83,16 @@ public class Invoice {
     public boolean isPaid() {
         return paidOn != null;
     }
+
+    /**
+     * Marks the invoice as paid on the date, replacing an earlier payment date. Creates no transaction and leaves the
+     * installments as they are: they already are the expense (rule 5). The caller checks the date and the closing.
+     */
+    public void pay(LocalDate paidOn) {
+        this.paidOn = paidOn;
+    }
+
+    public void unpay() {
+        this.paidOn = null;
+    }
 }
