@@ -4,7 +4,7 @@
 
 Aplicação web de controle financeiro pessoal: entradas, saídas, despesas fixas, cartão de crédito com parcelas e dashboards.
 
-**Situação:** em desenvolvimento. A fundação, o acesso, os lançamentos e os fixos estão prontos: API, banco, CI, cadastro, login, categorias, lançamentos de entradas e saídas e lançamentos fixos. Cartão de crédito e dashboards vêm nas próximas etapas.
+**Situação:** em desenvolvimento. A fundação, o acesso, os lançamentos, os fixos e os cartões estão prontos: API, banco, CI, cadastro, login, categorias, lançamentos de entradas e saídas, lançamentos fixos e cartão de crédito com faturas. Os dashboards vêm na próxima etapa.
 
 ## Tecnologias
 
@@ -53,6 +53,10 @@ Se a porta 5432 estiver ocupada, copie `.env.example` para `.env` e altere `POST
   - **Pular um mês:** use "Pular" na lista. O lançamento fica como "Pulado", e "Reativar" volta a pendente. Do mês atual em diante, ele volta com os dados atuais do fixo; se foi ajustado, se é de um mês passado ou se o fixo não vale mais para aquele mês, volta como estava.
   - **Mudar o fixo:** a edição vale para os lançamentos pendentes do mês atual em diante. Os pagos, pulados e ajustados não mudam.
   - **Encerrar ou excluir:** para encerrar um fixo, preencha o fim. Excluir remove também os lançamentos pendentes e pulados do mês atual em diante, até os ajustados; os demais ficam como lançamentos comuns.
+- **Cartões** (`/cartoes`): você cadastra o cartão com limite, dia de fechamento e dia de vencimento; o limite disponível é o limite menos as compras ainda não pagas. Arquive o cartão para tirá-lo de uso; só é possível excluí-lo se não houver compras. Mudar os dias vale apenas para as faturas que ainda não foram criadas. Em meses curtos, a fatura pode vencer no próprio dia do fechamento.
+  - **Compras parceladas:** registre a compra em até 24 parcelas. Os centavos que sobram da divisão vão para a primeira parcela. A compra entra na fatura conforme o dia de fechamento (no dia do fechamento ou depois, vai para a fatura seguinte), e cada parcela conta no mês do vencimento da fatura. O formulário mostra em que fatura cai a primeira parcela.
+  - **Faturas:** cada fatura fica como Aberta, Fechada, Vencida ou Paga. Só dá para pagar a partir do fechamento, com data que não seja futura nem anterior ao fechamento. Pagar não cria outra despesa: o valor já entra no mês do vencimento. Uma fatura paga trava as suas compras até você desfazer o pagamento.
+  - **Em `/lancamentos`:** a seção "Faturas" mostra as faturas que vencem no mês, junto dos lançamentos.
 - Cada pessoa vê apenas os próprios dados.
 
 ## Testes
@@ -99,6 +103,7 @@ user/          usuários
 category/      categorias
 transaction/   lançamentos
 recurrence/    lançamentos fixos e criação dos lançamentos de cada mês
+card/          cartões, compras parceladas e faturas
   controller/  rotas HTTP
   service/     regras de negócio
   repository/  acesso ao banco
@@ -124,7 +129,7 @@ lib/           datas, dinheiro e utilitários
 - [x] Etapa 1: cadastro e login
 - [x] Etapa 2: categorias e lançamentos
 - [x] Etapa 3: lançamentos fixos
-- [ ] Etapa 4: cartão de crédito e faturas
+- [x] Etapa 4: cartão de crédito e faturas
 - [ ] Etapa 5: dashboard
 - [ ] Etapa 6: versão 1.0
 
