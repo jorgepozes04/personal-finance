@@ -6,7 +6,9 @@ import { RequireAuth } from './features/auth/RequireAuth'
 import { ErrorBoundary } from './features/errors/ErrorBoundary'
 import { NotFoundPage } from './features/errors/NotFoundPage'
 import { CardFormPage } from './features/cards/CardFormPage'
+import { CardPage } from './features/cards/CardPage'
 import { CardsPage } from './features/cards/CardsPage'
+import { PurchaseFormPage } from './features/cards/PurchaseFormPage'
 import { CategoriesPage } from './features/categories/CategoriesPage'
 import { RecurringRuleFormPage } from './features/recurring/RecurringRuleFormPage'
 import { RecurringRulesPage } from './features/recurring/RecurringRulesPage'
@@ -34,7 +36,10 @@ export default function App() {
             <Route path="/fixos/:id" element={<RecurringRuleFormPage />} />
             <Route path="/cartoes" element={<CardsPage />} />
             <Route path="/cartoes/novo" element={<CardFormPage />} />
+            <Route path="/cartoes/:id" element={<CardPage />} />
             <Route path="/cartoes/:id/editar" element={<CardFormPage />} />
+            <Route path="/compras/nova" element={<PurchaseFormPage />} />
+            <Route path="/compras/:id" element={<PurchaseFormPage />} />
             <Route path="/categorias" element={<CategoriesPage />} />
           </Route>
         </Route>
