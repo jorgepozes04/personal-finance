@@ -6,6 +6,13 @@ export type Invoice = components['schemas']['InvoiceResponse']
 export type InvoiceDetail = components['schemas']['InvoiceDetailResponse']
 export type InvoiceInstallment = components['schemas']['InvoiceInstallmentResponse']
 
+export const INVOICE_STATUS: Record<Invoice['status'], string> = {
+  OPEN: 'Aberta',
+  CLOSED: 'Fechada',
+  OVERDUE: 'Vencida',
+  PAID: 'Paga',
+}
+
 export function fetchCardInvoices(cardId: string): Promise<Invoice[]> {
   return apiFetch<Invoice[]>(`/api/cards/${encodeURIComponent(cardId)}/invoices`)
 }

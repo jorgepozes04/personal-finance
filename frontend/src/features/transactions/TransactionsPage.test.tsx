@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Category } from '../../api/categories'
+import type { Invoice } from '../../api/invoices'
 import type { Transaction } from '../../api/transactions'
 import {
   bodiesOf,
@@ -65,7 +66,15 @@ async function blurWhileDisabled() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 
+// Months without invoices, unless a test says otherwise.
+function withoutInvoices() {
+  for (const month of ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02']) {
+    routes[`GET /api/invoices?month=${month}`] = () => Response.json([])
+  }
+}
+
 beforeEach(() => {
+  withoutInvoices()
   // Only the date is faked, so waiting and timeouts keep working.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 17, 12))
@@ -664,5 +673,83 @@ describe('occurrences of a recurring rule', () => {
     await waitFor(() => expect(screen.queryByText('Aluguel')).not.toBeInTheDocument())
     expect(countOf(DECEMBER)).toBe(2)
     expect(screen.getByRole('heading', { name: 'dezembro de 2026' })).toHaveFocus()
+  })
+})
+
+describe('invoices of the month', () => {
+  const DECEMBER_INVOICES = 'GET /api/invoices?month=2026-12'
+  const nubank: Invoice = {
+    id: 'i1',
+    cardId: 'k1',
+    cardName: 'Nubank',
+    dueMonth: '2026-12',
+    closingOn: '2026-11-25',
+    dueOn: '2026-12-05',
+    paidOn: null,
+    total: '1234.50',
+    status: 'OVERDUE',
+  }
+  const inter: Invoice = { ...nubank, id: 'i2', cardId: 'k2', cardName: 'Inter', total: '10.00', status: 'PAID', paidOn: '2026-12-04' }
+
+  it('shows each invoice with its total, due date and status, linked to it', async () => {
+    routes[DECEMBER_INVOICES] = () => Response.json([inter, nubank])
+    await openList()
+
+    const section = await screen.findByRole('region', { name: 'Faturas' })
+    const link = within(section).getByRole('link', { name: 'Nubank' })
+    expect(link).toHaveAttribute('href', '/faturas/i1')
+    const item = link.closest('li') as HTMLElement
+    expect(item.textContent?.replaceAll('\u00a0', ' ')).toContain('R$ 1.234,50')
+    expect(item).toHaveTextContent('Vence 05/12/2026')
+    expect(item).toHaveTextContent('Vencida')
+    expect(within(section).getAllByRole('listitem').map((entry) => entry.textContent)).toEqual([
+      expect.stringContaining('Inter'),
+      expect.stringContaining('Nubank'),
+    ])
+    expect(within(section).getByRole('link', { name: 'Inter' }).closest('li')).toHaveTextContent('Paga')
+  })
+
+  it('does not show the section for a month without invoices', async () => {
+    await openList()
+
+    expect(screen.queryByRole('region', { name: 'Faturas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Faturas' })).not.toBeInTheDocument()
+  })
+
+  it('asks for the invoices of the month shown', async () => {
+    routes['GET /api/invoices?month=2026-11'] = () => Response.json([{ ...nubank, dueMonth: '2026-11' }])
+    serves(NOVEMBER, [])
+    await renderLoggedIn('/lancamentos?mes=2026-11')
+
+    expect(await screen.findByRole('link', { name: 'Nubank' })).toBeInTheDocument()
+    expect(countOf(DECEMBER_INVOICES)).toBe(0)
+  })
+
+  it('keeps the transactions when the invoices cannot be loaded', async () => {
+    routes[DECEMBER_INVOICES] = networkFailure
+    await openList()
+
+    expect(await screen.findByText('Não foi possível carregar as faturas.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Aluguel' })).toBeInTheDocument()
+  })
+
+  it('tries the invoices again', async () => {
+    routes[DECEMBER_INVOICES] = networkFailure
+    const user = await openList()
+    await screen.findByText('Não foi possível carregar as faturas.')
+
+    routes[DECEMBER_INVOICES] = () => Response.json([nubank])
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(await screen.findByRole('link', { name: 'Nubank' })).toBeInTheDocument()
+  })
+
+  it('keeps the invoices when the transactions cannot be loaded', async () => {
+    routes[DECEMBER_INVOICES] = () => Response.json([nubank])
+    routes[DECEMBER] = networkFailure
+    await renderLoggedIn('/lancamentos')
+
+    expect(await screen.findByText('Não foi possível carregar os lançamentos.')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Nubank' })).toBeInTheDocument()
   })
 })

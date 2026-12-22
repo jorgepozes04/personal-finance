@@ -8,6 +8,7 @@ import { NotFoundPage } from './features/errors/NotFoundPage'
 import { CardFormPage } from './features/cards/CardFormPage'
 import { CardPage } from './features/cards/CardPage'
 import { CardsPage } from './features/cards/CardsPage'
+import { InvoicePage } from './features/cards/InvoicePage'
 import { PurchaseFormPage } from './features/cards/PurchaseFormPage'
 import { CategoriesPage } from './features/categories/CategoriesPage'
 import { RecurringRuleFormPage } from './features/recurring/RecurringRuleFormPage'
@@ -40,6 +41,7 @@ export default function App() {
             <Route path="/cartoes/:id/editar" element={<CardFormPage />} />
             <Route path="/compras/nova" element={<PurchaseFormPage />} />
             <Route path="/compras/:id" element={<PurchaseFormPage />} />
+            <Route path="/faturas/:id" element={<InvoicePage />} />
             <Route path="/categorias" element={<CategoriesPage />} />
           </Route>
         </Route>

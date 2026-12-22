@@ -3,18 +3,11 @@ import { Button } from '@/components/ui/button'
 import { isNotFound } from '../../api/client'
 import { errorMessage } from '../../api/errorMessage'
 import type { Card } from '../../api/cards'
-import type { Invoice } from '../../api/invoices'
+import { INVOICE_STATUS, type Invoice } from '../../api/invoices'
 import { formatDate, formatMonth } from '../../lib/dates'
 import { formatAmount } from '../../lib/money'
 import { useCardInvoices } from './useInvoices'
 import { useCard } from './useCards'
-
-const STATUS: Record<Invoice['status'], string> = {
-  OPEN: 'Aberta',
-  CLOSED: 'Fechada',
-  OVERDUE: 'Vencida',
-  PAID: 'Paga',
-}
 
 const buttonLink =
   'inline-flex h-9 items-center rounded-md px-3 text-sm font-medium'
@@ -40,7 +33,7 @@ function InvoiceList({ invoices }: { invoices: Invoice[] }) {
           </div>
           <div className="text-right">
             <p>{formatAmount(invoice.total)}</p>
-            <p className="text-muted-foreground">{STATUS[invoice.status]}</p>
+            <p className="text-muted-foreground">{INVOICE_STATUS[invoice.status]}</p>
           </div>
         </li>
       ))}

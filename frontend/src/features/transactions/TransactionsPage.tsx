@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { RefreshError } from '../../components/RefreshError'
 import { currentMonth, isMonth } from '../../lib/dates'
+import { MonthInvoices } from './MonthInvoices'
 import { MonthPicker } from './MonthPicker'
 import { TransactionRow } from './TransactionRow'
 import { useTransactions } from './useTransactions'
@@ -57,6 +58,7 @@ export function TransactionsPage() {
       {missing?.month === month && <p role="alert" className="text-red-700">{missing.message}</p>}
       {isRefetchError && <RefreshError onRetry={() => void refetch()} focusAfter={title} />}
       {content}
+      <MonthInvoices month={month} />
     </div>
   )
 }
