@@ -5,8 +5,9 @@ spring:
     import: optional:file:../.env[.properties]
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:personal_finance}
-    username: ${POSTGRES_USER:personal_finance}
-    password: ${POSTGRES_PASSWORD:personal_finance}
+    # No default: the credentials come from ../.env or the environment.
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: validate
