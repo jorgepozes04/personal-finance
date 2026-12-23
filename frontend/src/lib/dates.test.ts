@@ -6,6 +6,7 @@ import {
   formatDate,
   formatMonth,
   formatPeriod,
+  formatShortMonth,
   isMonth,
   maskDate,
   nextDateWithDay,
@@ -131,5 +132,11 @@ describe('formatting', () => {
   it('writes a period with or without an end', () => {
     expect(formatPeriod('2026-12-21', null)).toBe('Desde 21/12/2026')
     expect(formatPeriod('2026-12-21', '2027-06-30')).toBe('De 21/12/2026 a 30/06/2027')
+  })
+
+  it('writes a short month for the chart axis', () => {
+    expect(formatShortMonth('2027-01')).toBe('jan/2027')
+    expect(formatShortMonth('2026-12')).toBe('dez/2026')
+    expect(formatShortMonth('2026-05')).toBe('mai/2026')
   })
 })

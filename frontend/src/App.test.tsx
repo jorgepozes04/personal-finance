@@ -32,6 +32,8 @@ beforeEach(() => {
   const empty = { expected: '0.00', realized: '0.00' }
   for (const month of [currentMonth(), '2026-12']) {
     routes[`GET /api/dashboard/summary?month=${month}`] = ok({ month, income: empty, expense: empty, result: empty })
+    routes[`GET /api/dashboard/evolution?month=${month}`] = ok([])
+    routes[`GET /api/dashboard/categories?month=${month}`] = ok([])
   }
   routes['GET /api/dashboard/agenda'] = ok({ overdue: [], upcoming: [], committed: '0.00' })
 })

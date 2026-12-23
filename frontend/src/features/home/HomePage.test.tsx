@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Agenda, AgendaItem, Summary } from '../../api/dashboard'
+import type { Agenda, AgendaItem, CategoryExpense, EvolutionMonth, Summary } from '../../api/dashboard'
 import { countOf, networkFailure, renderLoggedIn, requests, routes } from '../../test/renderApp'
 
 const summary: Summary = {
@@ -37,12 +37,26 @@ const pay: AgendaItem = {
 
 const agenda: Agenda = { overdue: [rent], upcoming: [card, pay], committed: '4321.00' }
 
+const evolution: EvolutionMonth[] = [
+  { month: '2026-11', income: '4000.00', expense: '3100.00', result: '900.00' },
+  { month: '2026-12', income: '5000.00', expense: '2500.00', result: '2500.00' },
+]
+
+const categories: CategoryExpense[] = [
+  { categoryId: 'c1', name: 'Moradia', color: '#ff0000', amount: '1500.00' },
+  { categoryId: 'c2', name: 'Alimentação', color: '#00ff00', amount: '750.00' },
+]
+
 const SUMMARY = 'GET /api/dashboard/summary?month=2026-12'
 const AGENDA = 'GET /api/dashboard/agenda'
+const EVOLUTION = 'GET /api/dashboard/evolution?month=2026-12'
+const CATEGORIES = 'GET /api/dashboard/categories?month=2026-12'
 
 function serves(options: { summary?: Summary; agenda?: Agenda } = {}) {
   routes[SUMMARY] = () => Response.json(options.summary ?? summary)
   routes[AGENDA] = () => Response.json(options.agenda ?? agenda)
+  routes[EVOLUTION] = () => Response.json(evolution)
+  routes[CATEGORIES] = () => Response.json(categories)
 }
 
 beforeEach(() => {
@@ -69,11 +83,16 @@ describe('HomePage', () => {
   it('asks for the month in the address', async () => {
     routes['GET /api/dashboard/summary?month=2027-01'] = () => Response.json({ ...summary, month: '2027-01' })
     routes[AGENDA] = () => Response.json(agenda)
+    routes['GET /api/dashboard/evolution?month=2027-01'] = () => Response.json(evolution)
+    routes['GET /api/dashboard/categories?month=2027-01'] = () => Response.json(categories)
     await renderLoggedIn('/?mes=2027-01')
 
     expect(await screen.findByRole('heading', { name: 'janeiro de 2027' })).toBeInTheDocument()
     await screen.findByRole('heading', { name: 'Entradas' })
+    await screen.findByText('Moradia')
     expect(countOf('GET /api/dashboard/summary?month=2027-01')).toBe(1)
+    expect(countOf('GET /api/dashboard/evolution?month=2027-01')).toBe(1)
+    expect(countOf('GET /api/dashboard/categories?month=2027-01')).toBe(1)
   })
 
   it('falls back to the current month when the address month is invalid', async () => {
@@ -144,8 +163,8 @@ describe('HomePage', () => {
   })
 
   it('keeps the agenda when the summary fails, and retries it', async () => {
+    serves()
     routes[SUMMARY] = networkFailure
-    routes[AGENDA] = () => Response.json(agenda)
     const user = await renderLoggedIn('/')
 
     expect(await screen.findByText('Não foi possível carregar o resumo do mês.')).toBeInTheDocument()
@@ -161,7 +180,7 @@ describe('HomePage', () => {
   })
 
   it('keeps the summary when the agenda fails, and retries it', async () => {
-    routes[SUMMARY] = () => Response.json(summary)
+    serves()
     routes[AGENDA] = networkFailure
     const user = await renderLoggedIn('/')
 
@@ -172,5 +191,50 @@ describe('HomePage', () => {
     routes[AGENDA] = () => Response.json(agenda)
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(await screen.findByRole('link', { name: 'Aluguel' })).toBeInTheDocument()
+  })
+
+  it('shows the last 12 months and the expenses by category', async () => {
+    serves()
+    const user = await renderLoggedIn('/')
+
+    expect(await screen.findByRole('heading', { name: 'Últimos 12 meses' })).toBeInTheDocument()
+    await user.click(screen.getByText('Ver tabela'))
+    const table = screen.getByRole('table', { name: 'Últimos 12 meses' })
+    expect(within(table).getByText('nov/2026')).toBeInTheDocument()
+    expect(within(table).getByText('R$ 3.100,00')).toBeInTheDocument()
+
+    expect(screen.getByRole('heading', { name: 'Despesas por categoria' })).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: 'Despesas por categoria' })
+    expect(within(list).getByText('Moradia')).toBeInTheDocument()
+    expect(within(list).getByText('R$ 1.500,00')).toBeInTheDocument()
+  })
+
+  it('keeps the rest when the evolution fails, and retries it', async () => {
+    serves()
+    routes[EVOLUTION] = networkFailure
+    const user = await renderLoggedIn('/')
+
+    expect(await screen.findByText('Não foi possível carregar os últimos 12 meses.')).toBeInTheDocument()
+    expect(await screen.findByText('Moradia')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Entradas' })).toBeInTheDocument()
+    expect(screen.queryByText('Não foi possível carregar as despesas por categoria.')).not.toBeInTheDocument()
+
+    routes[EVOLUTION] = () => Response.json(evolution)
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByRole('table', { name: 'Últimos 12 meses', hidden: true })).toBeInTheDocument()
+  })
+
+  it('keeps the rest when the categories fail, and retries them', async () => {
+    serves()
+    routes[CATEGORIES] = networkFailure
+    const user = await renderLoggedIn('/')
+
+    expect(await screen.findByText('Não foi possível carregar as despesas por categoria.')).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Últimos 12 meses', hidden: true })).toBeInTheDocument()
+    expect(screen.queryByText('Não foi possível carregar os últimos 12 meses.')).not.toBeInTheDocument()
+
+    routes[CATEGORIES] = () => Response.json(categories)
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByText('Moradia')).toBeInTheDocument()
   })
 })
