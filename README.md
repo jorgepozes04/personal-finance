@@ -20,8 +20,11 @@ Você precisa de Java 21, Node.js 26 e Docker em execução.
 ```bash
 git clone https://github.com/jorgepozes04/personal-finance.git
 cd personal-finance
+cp .env.example .env
 docker compose up -d --wait
 ```
+
+Antes de subir o banco pela primeira vez, troque `POSTGRES_USER` e `POSTGRES_PASSWORD` no `.env`. O Docker Compose e a API leem as credenciais de lá, e o `.env` nunca é versionado. Elas só valem na criação do banco: para trocá-las depois, altere a senha dentro do PostgreSQL ou recrie o volume, o que apaga os dados.
 
 Em um terminal, inicie a API:
 
@@ -42,7 +45,7 @@ Abra http://localhost:5173. Você verá a tela de login, com o aviso "Servidor o
 
 No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o `npm`, use `npm.cmd`.
 
-Se a porta 5432 estiver ocupada, copie `.env.example` para `.env` e altere `POSTGRES_PORT`.
+Se a porta 5432 estiver ocupada, altere `POSTGRES_PORT` no `.env`.
 
 ## O que já funciona
 
