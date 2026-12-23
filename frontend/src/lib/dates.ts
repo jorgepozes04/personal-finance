@@ -81,3 +81,12 @@ export function formatMonth(month: string): string {
     new Date(Date.UTC(year, number - 1, 1)),
   )
 }
+
+// "jan/2027", also the labels of the chart's x axis.
+export function formatShortMonth(month: string): string {
+  const [year, number] = month.split('-').map(Number)
+  const name = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, number - 1, 1)),
+  )
+  return `${name.replace('.', '')}/${year}`
+}

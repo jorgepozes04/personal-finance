@@ -4,7 +4,7 @@
 
 Aplicação web de controle financeiro pessoal: entradas, saídas, despesas fixas, cartão de crédito com parcelas e dashboards.
 
-**Situação:** em desenvolvimento. A fundação, o acesso, os lançamentos, os fixos e os cartões estão prontos: API, banco, CI, cadastro, login, categorias, lançamentos de entradas e saídas, lançamentos fixos e cartão de crédito com faturas. Os dashboards vêm na próxima etapa.
+**Situação:** em desenvolvimento. A fundação, o acesso, os lançamentos, os fixos, os cartões e o dashboard estão prontos: API, banco, CI, cadastro, login, categorias, lançamentos de entradas e saídas, lançamentos fixos e cartão de crédito com faturas e o dashboard da página inicial. A próxima etapa é a versão 1.0: dados de demonstração, testes de ponta a ponta e imagens Docker.
 
 ## Tecnologias
 
@@ -60,6 +60,11 @@ Se a porta 5432 estiver ocupada, altere `POSTGRES_PORT` no `.env`.
   - **Compras parceladas:** registre a compra em até 24 parcelas. Os centavos que sobram da divisão vão para a primeira parcela. A compra entra na fatura conforme o dia de fechamento (no dia do fechamento ou depois, vai para a fatura seguinte), e cada parcela conta no mês do vencimento da fatura. O formulário mostra em que fatura cai a primeira parcela.
   - **Faturas:** cada fatura fica como Aberta, Fechada, Vencida ou Paga. Só dá para pagar a partir do fechamento, com data que não seja futura nem anterior ao fechamento. Pagar não cria outra despesa: o valor já entra no mês do vencimento. Uma fatura paga trava as suas compras até você desfazer o pagamento.
   - **Em `/lancamentos`:** a seção "Faturas" mostra as faturas que vencem no mês, junto dos lançamentos.
+- **Início** (`/`): sob a saudação vêm os vencimentos, que não dependem do mês; depois, o seletor de mês (o mês escolhido fica em `?mes=`) controla o resumo, o gráfico e as categorias.
+  - **Resumo do mês:** três quadros, Entradas, Saídas e Resultado, cada um com "Realizado" e "Previsto". O previsto é tudo o que vence no mês, menos o que foi pulado; as parcelas do cartão contam no mês do vencimento da fatura. O realizado é o que já foi quitado, mais as parcelas das faturas pagas. Pagar uma fatura não soma nada à parte, pois as parcelas já estavam no mês.
+  - **Vencimentos:** "Atrasados" e "Próximos 7 dias" contam a partir de hoje, não do mês escolhido, e listam os lançamentos pendentes e as faturas não pagas, cada um com link para o item. "Comprometido em faturas futuras" soma as faturas não pagas que vencem depois do mês atual.
+  - **Últimos 12 meses:** gráfico de barras de entradas e saídas, com os valores ao passar o mouse; "Ver tabela" abre os mesmos dados com o resultado de cada mês. Os valores são os previstos: tudo o que vence no mês, menos o que foi pulado.
+  - **Despesas por categoria:** barras ordenadas da maior para a menor, no mês escolhido, incluindo as parcelas do cartão; os valores são os previstos, como no gráfico. As somas são feitas no banco ([decisão 8](docs/adr/0008-sums-in-the-database.md)).
 - Cada pessoa vê apenas os próprios dados.
 
 ## Testes
@@ -133,7 +138,7 @@ lib/           datas, dinheiro e utilitários
 - [x] Etapa 2: categorias e lançamentos
 - [x] Etapa 3: lançamentos fixos
 - [x] Etapa 4: cartão de crédito e faturas
-- [ ] Etapa 5: dashboard
+- [x] Etapa 5: dashboard
 - [ ] Etapa 6: versão 1.0
 
 O detalhamento está no [design do projeto](docs/superpowers/specs/2026-12-17-personal-finance-design.md), nas [decisões de arquitetura](docs/adr) e nas [issues](https://github.com/jorgepozes04/personal-finance/issues).

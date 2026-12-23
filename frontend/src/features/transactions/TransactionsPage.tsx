@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { MonthPicker } from '../../components/MonthPicker'
 import { RefreshError } from '../../components/RefreshError'
 import { currentMonth, isMonth } from '../../lib/dates'
 import { MonthInvoices } from './MonthInvoices'
-import { MonthPicker } from './MonthPicker'
+import { monthPath } from './paths'
 import { TransactionRow } from './TransactionRow'
 import { useTransactions } from './useTransactions'
 
@@ -54,7 +55,7 @@ export function TransactionsPage() {
           Novo lançamento
         </Link>
       </div>
-      <MonthPicker month={month} titleRef={title} />
+      <MonthPicker month={month} pathFor={monthPath} titleRef={title} />
       {missing?.month === month && <p role="alert" className="text-red-700">{missing.message}</p>}
       {isRefetchError && <RefreshError onRetry={() => void refetch()} focusAfter={title} />}
       {content}
