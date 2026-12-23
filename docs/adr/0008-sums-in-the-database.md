@@ -9,7 +9,7 @@ O dashboard soma lançamentos e parcelas de cartão por mês, por categoria e po
 ## Decisão
 
 - A funcionalidade `dashboard` só lê. Ela consulta em SQL as tabelas de `transaction` e `card`, em vez de chamar seus serviços, e cada soma é uma única consulta, sempre filtrada pelo usuário (ADR 0004).
-- Os gráficos convertem os valores para `number` somente na hora de desenhar. É uma exceção ao ADR 0005, que proíbe a conversão: o JSON continua levando strings, e nenhuma soma ou comparação é feita no frontend.
+- Os gráficos convertem os valores para `number` somente na hora de desenhar. É uma exceção ao ADR 0005, que proíbe a conversão: o JSON continua levando strings, e nenhum valor exibido é calculado no frontend; os números servem só para o tamanho das barras.
 
 ## Consequências
 
