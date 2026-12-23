@@ -1,9 +1,10 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch } from './api/client'
 import { RequireAuth } from './features/auth/RequireAuth'
+import { currentMonth } from './lib/dates'
 import {
   ana,
   bia,
@@ -24,6 +25,16 @@ import {
   type UserEvents,
 } from './test/renderApp'
 
+
+// The home page shows the dashboard: answers for the month the page opens on, and for the one
+// in the address of these tests.
+beforeEach(() => {
+  const empty = { expected: '0.00', realized: '0.00' }
+  for (const month of [currentMonth(), '2026-12']) {
+    routes[`GET /api/dashboard/summary?month=${month}`] = ok({ month, income: empty, expense: empty, result: empty })
+  }
+  routes['GET /api/dashboard/agenda'] = ok({ overdue: [], upcoming: [], committed: '0.00' })
+})
 
 async function submitLogin(user: UserEvents) {
   await user.type(await screen.findByLabelText('E-mail'), 'ana@example.com')
