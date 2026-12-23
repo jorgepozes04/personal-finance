@@ -292,6 +292,50 @@
         "tags" : [ "category-controller" ]
       }
     },
+    "/api/dashboard/agenda" : {
+      "get" : {
+        "operationId" : "getAgenda",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgendaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dashboard-controller" ]
+      }
+    },
+    "/api/dashboard/summary" : {
+      "get" : {
+        "operationId" : "getSummary",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dashboard-controller" ]
+      }
+    },
     "/api/invoices" : {
       "get" : {
         "operationId" : "listInvoices",
@@ -897,6 +941,54 @@
   },
   "components" : {
     "schemas" : {
+      "AgendaItem" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "dueOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TRANSACTION", "INVOICE" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "INCOME", "EXPENSE" ]
+          }
+        }
+      },
+      "AgendaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "committed" : {
+            "type" : "string"
+          },
+          "overdue" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgendaItem"
+            }
+          },
+          "upcoming" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgendaItem"
+            }
+          }
+        },
+        "required" : [ "committed", "overdue", "upcoming" ]
+      },
       "CardRequest" : {
         "type" : "object",
         "properties" : {
@@ -1338,6 +1430,35 @@
           }
         },
         "required" : [ "settledOn" ]
+      },
+      "SummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "expense" : {
+            "$ref" : "#/components/schemas/Totals"
+          },
+          "income" : {
+            "$ref" : "#/components/schemas/Totals"
+          },
+          "month" : {
+            "type" : "string"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/Totals"
+          }
+        },
+        "required" : [ "expense", "income", "month", "result" ]
+      },
+      "Totals" : {
+        "type" : "object",
+        "properties" : {
+          "expected" : {
+            "type" : "string"
+          },
+          "realized" : {
+            "type" : "string"
+          }
+        }
       },
       "TransactionResponse" : {
         "type" : "object",
