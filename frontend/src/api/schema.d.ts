@@ -132,6 +132,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard/evolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEvolution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard/summary": {
         parameters: {
             query?: never;
@@ -365,6 +397,13 @@ export interface components {
             limit: string;
             name: string;
         };
+        CategoryExpenseResponse: {
+            amount: string;
+            /** Format: uuid */
+            categoryId: string;
+            color: string;
+            name: string;
+        };
         CategoryResponse: {
             archived: boolean;
             color: string;
@@ -389,6 +428,12 @@ export interface components {
             dueOn: string;
             /** Format: date */
             settledOn?: string;
+        };
+        EvolutionMonthResponse: {
+            expense: string;
+            income: string;
+            month: string;
+            result: string;
         };
         InvoiceDetailResponse: {
             /** Format: uuid */
@@ -838,6 +883,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AgendaResponse"];
+                };
+            };
+        };
+    };
+    getCategories: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CategoryExpenseResponse"][];
+                };
+            };
+        };
+    };
+    getEvolution: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EvolutionMonthResponse"][];
                 };
             };
         };

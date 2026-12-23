@@ -2,6 +2,7 @@ package com.personalfinance.dashboard.repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Repository;
 import com.personalfinance.category.model.CategoryType;
 import com.personalfinance.dashboard.dto.AgendaItemResponse;
 import com.personalfinance.dashboard.dto.AgendaKind;
+import com.personalfinance.dashboard.dto.CategoryExpenseResponse;
+import com.personalfinance.dashboard.dto.EvolutionMonthResponse;
 import com.personalfinance.dashboard.dto.TotalsResponse;
 
 /**
@@ -75,6 +78,52 @@ public class DashboardRepository {
                             new TotalsResponse(money(rs.getBigDecimal("expected")), money(rs.getBigDecimal("realized"))));
                 });
         return totals;
+    }
+
+    /** Income, expense and result of each month from {@code first} to {@code last} (first days), oldest first. */
+    public List<EvolutionMonthResponse> evolution(UUID userId, LocalDate first, LocalDate last) {
+        return jdbc.sql("""
+                SELECT m.month AS month,
+                       coalesce(sum(e.amount) FILTER (WHERE e.type = 'INCOME'), 0) AS income,
+                       coalesce(sum(e.amount) FILTER (WHERE e.type = 'EXPENSE'), 0) AS expense
+                  FROM (SELECT CAST(g AS date) AS month
+                          FROM generate_series(CAST(:first AS timestamp), CAST(:last AS timestamp),
+                                               INTERVAL '1 month') g) m
+                  LEFT JOIN (""" + ENTRIES + """
+                       ) e ON e.due_on >= m.month AND e.due_on < m.month + INTERVAL '1 month'
+                 GROUP BY m.month
+                 ORDER BY m.month
+                """)
+                .param("userId", userId).param("first", first).param("last", last)
+                .query((rs, row) -> {
+                    var income = money(rs.getBigDecimal("income"));
+                    var expense = money(rs.getBigDecimal("expense"));
+                    return new EvolutionMonthResponse(YearMonth.from(rs.getObject("month", LocalDate.class)), income,
+                            expense, income.subtract(expense));
+                }).list();
+    }
+
+    /** Expenses due in {@code [from, to)} by category, the biggest first, then by name. */
+    public List<CategoryExpenseResponse> expensesByCategory(UUID userId, LocalDate from, LocalDate to) {
+        return jdbc.sql("""
+                SELECT c.id AS id, c.name AS name, c.color AS color, sum(e.amount) AS amount
+                  FROM (SELECT t.category_id, t.amount
+                          FROM transactions t
+                         WHERE t.user_id = :userId AND t.type = 'EXPENSE' AND t.status <> 'SKIPPED'
+                           AND t.due_on >= :from AND t.due_on < :to
+                        UNION ALL
+                        SELECT p.category_id, n.amount
+                          FROM installments n
+                          JOIN invoices i ON i.id = n.invoice_id AND i.user_id = n.user_id
+                          JOIN card_purchases p ON p.id = n.purchase_id AND p.user_id = n.user_id
+                         WHERE n.user_id = :userId AND i.due_on >= :from AND i.due_on < :to) e
+                  JOIN categories c ON c.id = e.category_id AND c.user_id = :userId
+                 GROUP BY c.id, c.name, c.color
+                 ORDER BY amount DESC, c.name, c.id
+                """)
+                .param("userId", userId).param("from", from).param("to", to)
+                .query((rs, row) -> new CategoryExpenseResponse(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getString("color").strip(), money(rs.getBigDecimal("amount")))).list();
     }
 
     /** Pending items due before {@code before}, by due date, description and id. */

@@ -310,6 +310,64 @@
         "tags" : [ "dashboard-controller" ]
       }
     },
+    "/api/dashboard/categories" : {
+      "get" : {
+        "operationId" : "getCategories",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CategoryExpenseResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dashboard-controller" ]
+      }
+    },
+    "/api/dashboard/evolution" : {
+      "get" : {
+        "operationId" : "getEvolution",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "month",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/EvolutionMonthResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dashboard-controller" ]
+      }
+    },
     "/api/dashboard/summary" : {
       "get" : {
         "operationId" : "getSummary",
@@ -1047,6 +1105,25 @@
         },
         "required" : [ "archived", "availableLimit", "closingDay", "dueDay", "id", "limit", "name" ]
       },
+      "CategoryExpenseResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "color" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "categoryId", "color", "name" ]
+      },
       "CategoryResponse" : {
         "type" : "object",
         "properties" : {
@@ -1116,6 +1193,24 @@
           }
         },
         "required" : [ "amount", "categoryId", "description", "dueOn" ]
+      },
+      "EvolutionMonthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "expense" : {
+            "type" : "string"
+          },
+          "income" : {
+            "type" : "string"
+          },
+          "month" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "expense", "income", "month", "result" ]
       },
       "InvoiceDetailResponse" : {
         "type" : "object",

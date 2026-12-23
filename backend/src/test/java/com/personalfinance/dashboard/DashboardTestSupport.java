@@ -57,6 +57,29 @@ final class DashboardTestSupport {
         return JSON.readTree(response.body());
     }
 
+    static JsonNode evolution(ApiClient client, String month) {
+        var response = client.get("/api/dashboard/evolution?month=" + month);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return JSON.readTree(response.body());
+    }
+
+    static JsonNode categories(ApiClient client, String month) {
+        var response = client.get("/api/dashboard/categories?month=" + month);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return JSON.readTree(response.body());
+    }
+
+    /** {@code "income/expense/result"} of one month of the evolution, as the API sends them. */
+    static String figures(JsonNode evolution, String month) {
+        for (var entry : evolution) {
+            if (entry.get("month").asString().equals(month)) {
+                return entry.get("income").asString() + "/" + entry.get("expense").asString() + "/"
+                        + entry.get("result").asString();
+            }
+        }
+        throw new AssertionError("No month " + month);
+    }
+
     static JsonNode agenda(ApiClient client) {
         var response = client.get("/api/dashboard/agenda");
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
