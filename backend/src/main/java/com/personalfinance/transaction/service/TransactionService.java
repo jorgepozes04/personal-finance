@@ -14,6 +14,7 @@ import com.personalfinance.category.service.CategoryService;
 import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
+import com.personalfinance.shared.validation.FieldMessages;
 import com.personalfinance.transaction.dto.CreateTransactionRequest;
 import com.personalfinance.transaction.dto.UpdateTransactionRequest;
 import com.personalfinance.transaction.model.Transaction;
@@ -118,7 +119,7 @@ public class TransactionService {
 
     private void requireNotFuture(LocalDate date) {
         if (date != null && date.isAfter(LocalDate.now(clock))) {
-            throw new InvalidFieldException("settledOn", TransactionMessages.FUTURE);
+            throw new InvalidFieldException("settledOn", FieldMessages.FUTURE);
         }
     }
 }

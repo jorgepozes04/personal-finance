@@ -39,6 +39,7 @@ export function AppLayout() {
               <li><NavItem to="/" end>Início</NavItem></li>
               <li><NavItem to="/lancamentos">Lançamentos</NavItem></li>
               <li><NavItem to="/fixos">Fixos</NavItem></li>
+              <li><NavItem to="/cartoes">Cartões</NavItem></li>
               <li><NavItem to="/categorias">Categorias</NavItem></li>
             </ul>
           </nav>

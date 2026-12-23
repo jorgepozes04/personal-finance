@@ -15,7 +15,6 @@ import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 import com.personalfinance.category.validation.CategoryMessages;
-import com.personalfinance.recurrence.validation.RecurringRuleMessages;
 import com.personalfinance.shared.validation.EmptyDateIsInvalid;
 import com.personalfinance.shared.validation.FieldMessages;
 import com.personalfinance.shared.validation.NoControlCharacters;
@@ -34,9 +33,9 @@ public record RecurringRuleRequest(
         @Digits(integer = 10, fraction = 2, message = FieldMessages.AMOUNT)
         BigDecimal amount,
 
-        @NotNull(message = RecurringRuleMessages.DAY)
-        @Min(value = 1, message = RecurringRuleMessages.DAY)
-        @Max(value = 31, message = RecurringRuleMessages.DAY)
+        @NotNull(message = FieldMessages.DAY)
+        @Min(value = 1, message = FieldMessages.DAY)
+        @Max(value = 31, message = FieldMessages.DAY)
         Integer dayOfMonth,
 
         @NotNull(message = CategoryMessages.REQUIRED)
