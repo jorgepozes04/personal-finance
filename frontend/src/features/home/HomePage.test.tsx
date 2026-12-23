@@ -283,11 +283,13 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Atrasados' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Próximos 7 dias' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Comprometido em faturas futuras' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Resumo do mês' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 4, name: 'Entradas' })).toBeInTheDocument()
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(headings.indexOf('Vencimentos')).toBeLessThan(headings.indexOf('dezembro de 2026'))
   })
 
-  it('keeps showing the previous month while the next one loads', async () => {
+  it('drops the previous month figures and shows the loading state while the next month loads', async () => {
     serves()
     const next = deferred()
     routes['GET /api/dashboard/summary?month=2027-01'] = () => next.promise
@@ -300,9 +302,11 @@ describe('HomePage', () => {
     await user.click(screen.getByRole('link', { name: /Próximo mês/ }))
 
     expect(await screen.findByRole('heading', { name: 'janeiro de 2027' })).toBeInTheDocument()
-    expect(screen.getByText('R$ 3.200,50')).toBeInTheDocument()
-    expect(screen.getByText('Moradia')).toBeInTheDocument()
-    expect(screen.queryByText('Carregando resumo...')).not.toBeInTheDocument()
+    expect(screen.queryByText('R$ 3.200,50')).not.toBeInTheDocument()
+    expect(screen.queryByText('Moradia')).not.toBeInTheDocument()
+    expect(screen.getByText('Carregando resumo...')).toBeInTheDocument()
+    expect(screen.getByText('Carregando os últimos 12 meses...')).toBeInTheDocument()
+    expect(screen.getByText('Carregando as despesas por categoria...')).toBeInTheDocument()
     next.resolve(Response.json({ ...summary, income: { expected: '1.00', realized: '2.00' } }))
     expect(await screen.findByText('R$ 2,00')).toBeInTheDocument()
   })

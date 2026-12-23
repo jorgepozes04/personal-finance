@@ -15,7 +15,6 @@ export function MonthSummary({ month }: { month: string }) {
     <Section
       id="summary"
       title="Resumo do mês"
-      level="h2"
       titleClassName="sr-only"
       query={useSummary(month)}
       loading="Carregando resumo..."
@@ -25,7 +24,7 @@ export function MonthSummary({ month }: { month: string }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {TILES.map(({ key, title }) => (
             <section key={key} aria-labelledby={`summary-${key}`} className="rounded-lg border bg-white p-4">
-              <h3 id={`summary-${key}`} className="font-semibold">{title}</h3>
+              <h4 id={`summary-${key}`} className="font-semibold">{title}</h4>
               <dl className="mt-2 flex flex-col gap-1">
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">Realizado</dt>

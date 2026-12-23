@@ -5,7 +5,7 @@ import { RefreshError } from '../../components/RefreshError'
 type Props<T> = {
   id: string
   title: string
-  // h2 for a part of its own, h3 for a part of the month on screen.
+  // h2 for a part of its own, h3 for a part of the month on screen (under the month's h2).
   level?: 'h2' | 'h3'
   titleClassName?: string
   note?: string
