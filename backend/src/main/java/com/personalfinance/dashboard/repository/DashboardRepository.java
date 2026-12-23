@@ -11,9 +11,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import com.personalfinance.category.model.CategoryType;
-import com.personalfinance.dashboard.dto.AgendaItem;
+import com.personalfinance.dashboard.dto.AgendaItemResponse;
 import com.personalfinance.dashboard.dto.AgendaKind;
-import com.personalfinance.dashboard.dto.Totals;
+import com.personalfinance.dashboard.dto.TotalsResponse;
 
 /**
  * Every figure of the dashboard is summed by the database (ADR 0008). It reads the tables of transactions and cards
@@ -59,8 +59,8 @@ public class DashboardRepository {
     }
 
     /** Income and expense of the entries due in {@code [from, to)}; a type without entries is zero. */
-    public Map<CategoryType, Totals> totals(UUID userId, LocalDate from, LocalDate to) {
-        var totals = new EnumMap<CategoryType, Totals>(CategoryType.class);
+    public Map<CategoryType, TotalsResponse> totals(UUID userId, LocalDate from, LocalDate to) {
+        var totals = new EnumMap<CategoryType, TotalsResponse>(CategoryType.class);
         jdbc.sql("""
                 SELECT type, coalesce(sum(amount), 0) AS expected,
                        coalesce(sum(amount) FILTER (WHERE done), 0) AS realized
@@ -70,21 +70,20 @@ public class DashboardRepository {
                  GROUP BY type
                 """)
                 .param("userId", userId).param("from", from).param("to", to)
-                .query((rs, row) -> {
+                .query(rs -> {
                     totals.put(CategoryType.valueOf(rs.getString("type")),
-                            new Totals(money(rs.getBigDecimal("expected")), money(rs.getBigDecimal("realized"))));
-                    return null;
-                }).list();
+                            new TotalsResponse(money(rs.getBigDecimal("expected")), money(rs.getBigDecimal("realized"))));
+                });
         return totals;
     }
 
     /** Pending items due before {@code before}, by due date, description and id. */
-    public List<AgendaItem> pendingBefore(UUID userId, LocalDate before) {
+    public List<AgendaItemResponse> pendingBefore(UUID userId, LocalDate before) {
         return pending(userId, "< :to", null, before);
     }
 
     /** Pending items due from {@code from} to {@code to}, both included. */
-    public List<AgendaItem> pendingBetween(UUID userId, LocalDate from, LocalDate to) {
+    public List<AgendaItemResponse> pendingBetween(UUID userId, LocalDate from, LocalDate to) {
         return pending(userId, "BETWEEN :from AND :to", from, to);
     }
 
@@ -99,12 +98,12 @@ public class DashboardRepository {
         return money(committed);
     }
 
-    private List<AgendaItem> pending(UUID userId, String condition, LocalDate from, LocalDate to) {
+    private List<AgendaItemResponse> pending(UUID userId, String condition, LocalDate from, LocalDate to) {
         var statement = jdbc.sql(PENDING.formatted(condition)).param("userId", userId).param("to", to);
         if (from != null) {
             statement = statement.param("from", from);
         }
-        return statement.query((rs, row) -> new AgendaItem(AgendaKind.valueOf(rs.getString("kind")),
+        return statement.query((rs, row) -> new AgendaItemResponse(AgendaKind.valueOf(rs.getString("kind")),
                 rs.getObject("id", UUID.class), rs.getString("description"), rs.getObject("due_on", LocalDate.class),
                 money(rs.getBigDecimal("amount")), CategoryType.valueOf(rs.getString("type")))).list();
     }

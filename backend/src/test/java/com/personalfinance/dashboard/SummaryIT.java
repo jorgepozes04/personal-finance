@@ -14,6 +14,7 @@ import static com.personalfinance.transaction.TransactionTestSupport.create;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,7 +74,7 @@ class SummaryIT {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
         assertThat(totals(summary(client, "2026-12"), "expense")).isEqualTo("100.00/0.00");
         var december = jdbcTemplate.queryForObject("SELECT id FROM transactions WHERE user_id = ?"
-                + " AND reference_month = DATE '2026-12-01'", java.util.UUID.class, userId(client));
+                + " AND reference_month = DATE '2026-12-01'", UUID.class, userId(client));
         assertThat(client.putJson("/api/transactions/" + december + "/skip", "").statusCode()).isEqualTo(200);
 
         var summary = summary(client, "2026-12");

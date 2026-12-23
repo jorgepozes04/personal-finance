@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.personalfinance.category.model.CategoryType;
 import com.personalfinance.dashboard.dto.AgendaResponse;
 import com.personalfinance.dashboard.dto.SummaryResponse;
-import com.personalfinance.dashboard.dto.Totals;
+import com.personalfinance.dashboard.dto.TotalsResponse;
 import com.personalfinance.dashboard.repository.DashboardRepository;
 
 /** Reads only: the sums are made by the database (ADR 0008). */
@@ -32,9 +32,9 @@ public class DashboardService {
 
     public SummaryResponse summary(UUID userId, YearMonth month) {
         var totals = repository.totals(userId, month.atDay(1), month.plusMonths(1).atDay(1));
-        var income = totals.getOrDefault(CategoryType.INCOME, Totals.ZERO);
-        var expense = totals.getOrDefault(CategoryType.EXPENSE, Totals.ZERO);
-        var result = new Totals(income.expected().subtract(expense.expected()),
+        var income = totals.getOrDefault(CategoryType.INCOME, TotalsResponse.ZERO);
+        var expense = totals.getOrDefault(CategoryType.EXPENSE, TotalsResponse.ZERO);
+        var result = new TotalsResponse(income.expected().subtract(expense.expected()),
                 income.realized().subtract(expense.realized()));
         return new SummaryResponse(month, income, expense, result);
     }

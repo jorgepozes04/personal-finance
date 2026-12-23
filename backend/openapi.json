@@ -941,7 +941,7 @@
   },
   "components" : {
     "schemas" : {
-      "AgendaItem" : {
+      "AgendaItemResponse" : {
         "type" : "object",
         "properties" : {
           "amount" : {
@@ -966,7 +966,8 @@
             "type" : "string",
             "enum" : [ "INCOME", "EXPENSE" ]
           }
-        }
+        },
+        "required" : [ "amount", "description", "dueOn", "id", "kind", "type" ]
       },
       "AgendaResponse" : {
         "type" : "object",
@@ -977,13 +978,13 @@
           "overdue" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/AgendaItem"
+              "$ref" : "#/components/schemas/AgendaItemResponse"
             }
           },
           "upcoming" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/AgendaItem"
+              "$ref" : "#/components/schemas/AgendaItemResponse"
             }
           }
         },
@@ -1435,21 +1436,21 @@
         "type" : "object",
         "properties" : {
           "expense" : {
-            "$ref" : "#/components/schemas/Totals"
+            "$ref" : "#/components/schemas/TotalsResponse"
           },
           "income" : {
-            "$ref" : "#/components/schemas/Totals"
+            "$ref" : "#/components/schemas/TotalsResponse"
           },
           "month" : {
             "type" : "string"
           },
           "result" : {
-            "$ref" : "#/components/schemas/Totals"
+            "$ref" : "#/components/schemas/TotalsResponse"
           }
         },
         "required" : [ "expense", "income", "month", "result" ]
       },
-      "Totals" : {
+      "TotalsResponse" : {
         "type" : "object",
         "properties" : {
           "expected" : {
@@ -1458,7 +1459,8 @@
           "realized" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "expected", "realized" ]
       },
       "TransactionResponse" : {
         "type" : "object",

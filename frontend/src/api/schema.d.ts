@@ -328,22 +328,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AgendaItem: {
-            amount?: string;
-            description?: string;
+        AgendaItemResponse: {
+            amount: string;
+            description: string;
             /** Format: date */
-            dueOn?: string;
+            dueOn: string;
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            kind?: "TRANSACTION" | "INVOICE";
+            kind: "TRANSACTION" | "INVOICE";
             /** @enum {string} */
-            type?: "INCOME" | "EXPENSE";
+            type: "INCOME" | "EXPENSE";
         };
         AgendaResponse: {
             committed: string;
-            overdue: components["schemas"]["AgendaItem"][];
-            upcoming: components["schemas"]["AgendaItem"][];
+            overdue: components["schemas"]["AgendaItemResponse"][];
+            upcoming: components["schemas"]["AgendaItemResponse"][];
         };
         CardRequest: {
             /** Format: int32 */
@@ -513,14 +513,14 @@ export interface components {
             settledOn: string;
         };
         SummaryResponse: {
-            expense: components["schemas"]["Totals"];
-            income: components["schemas"]["Totals"];
+            expense: components["schemas"]["TotalsResponse"];
+            income: components["schemas"]["TotalsResponse"];
             month: string;
-            result: components["schemas"]["Totals"];
+            result: components["schemas"]["TotalsResponse"];
         };
-        Totals: {
-            expected?: string;
-            realized?: string;
+        TotalsResponse: {
+            expected: string;
+            realized: string;
         };
         TransactionResponse: {
             amount: string;

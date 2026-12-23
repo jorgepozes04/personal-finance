@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.personalfinance.category.model.CategoryType;
 
 /** A pending transaction or an unpaid invoice; for an invoice, the description is the card's name. */
-public record AgendaItem(
+public record AgendaItemResponse(
         AgendaKind kind,
         UUID id,
         String description,
