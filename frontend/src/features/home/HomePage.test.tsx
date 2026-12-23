@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Agenda, AgendaItem, CategoryExpense, EvolutionMonth, Summary } from '../../api/dashboard'
-import { countOf, networkFailure, renderLoggedIn, requests, routes } from '../../test/renderApp'
+import { countOf, deferred, networkFailure, queryClient, renderLoggedIn, requests, routes } from '../../test/renderApp'
 
 const summary: Summary = {
   month: '2026-12',
@@ -236,5 +236,74 @@ describe('HomePage', () => {
     routes[CATEGORIES] = () => Response.json(categories)
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(await screen.findByText('Moradia')).toBeInTheDocument()
+  })
+
+  it('keeps the numbers and warns when a refresh fails, in each part', async () => {
+    serves()
+    const user = await renderLoggedIn('/')
+    await screen.findByText('Moradia')
+    await screen.findByRole('link', { name: 'Aluguel' })
+    await screen.findByRole('table', { name: 'Últimos 12 meses', hidden: true })
+    await screen.findByRole('heading', { name: 'Entradas' })
+
+    routes[SUMMARY] = networkFailure
+    routes[AGENDA] = networkFailure
+    routes[EVOLUTION] = networkFailure
+    routes[CATEGORIES] = networkFailure
+    await queryClient.refetchQueries({ queryKey: ['dashboard'] })
+
+    expect(await screen.findAllByText('Não foi possível atualizar. Os dados podem estar desatualizados.')).toHaveLength(4)
+    expect(screen.getByText('R$ 3.200,50')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Aluguel' })).toBeInTheDocument()
+    expect(screen.getByText('Moradia')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Últimos 12 meses', hidden: true })).toBeInTheDocument()
+
+    routes[AGENDA] = () => Response.json(agenda)
+    const before = countOf(AGENDA)
+    await user.click(screen.getAllByRole('button', { name: 'Tentar novamente' })[0])
+    await waitFor(() => expect(countOf(AGENDA)).toBe(before + 1))
+    await waitFor(() =>
+      expect(screen.getAllByText('Não foi possível atualizar. Os dados podem estar desatualizados.')).toHaveLength(3),
+    )
+  })
+
+  it('says that the last 12 months and the categories show planned values', async () => {
+    serves()
+    await renderLoggedIn('/')
+
+    await screen.findByText('Moradia')
+    expect(screen.getAllByText('Valores previstos: tudo o que vence no mês, menos o que foi pulado.')).toHaveLength(2)
+  })
+
+  it('gives the agenda its own heading, apart from the month', async () => {
+    serves()
+    await renderLoggedIn('/')
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Vencimentos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Atrasados' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Próximos 7 dias' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Comprometido em faturas futuras' })).toBeInTheDocument()
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings.indexOf('Vencimentos')).toBeLessThan(headings.indexOf('dezembro de 2026'))
+  })
+
+  it('keeps showing the previous month while the next one loads', async () => {
+    serves()
+    const next = deferred()
+    routes['GET /api/dashboard/summary?month=2027-01'] = () => next.promise
+    routes['GET /api/dashboard/evolution?month=2027-01'] = () => new Promise<Response>(() => {})
+    routes['GET /api/dashboard/categories?month=2027-01'] = () => new Promise<Response>(() => {})
+    const user = await renderLoggedIn('/')
+    await screen.findByText('R$ 3.200,50')
+    await screen.findByText('Moradia')
+
+    await user.click(screen.getByRole('link', { name: /Próximo mês/ }))
+
+    expect(await screen.findByRole('heading', { name: 'janeiro de 2027' })).toBeInTheDocument()
+    expect(screen.getByText('R$ 3.200,50')).toBeInTheDocument()
+    expect(screen.getByText('Moradia')).toBeInTheDocument()
+    expect(screen.queryByText('Carregando resumo...')).not.toBeInTheDocument()
+    next.resolve(Response.json({ ...summary, income: { expected: '1.00', realized: '2.00' } }))
+    expect(await screen.findByText('R$ 2,00')).toBeInTheDocument()
   })
 })

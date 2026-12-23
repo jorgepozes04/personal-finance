@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
 import type { AgendaItem } from '../../api/dashboard'
 import { formatDate } from '../../lib/dates'
 import { formatAmount } from '../../lib/money'
+import { Section } from './Section'
 import { useAgenda } from './useDashboard'
 
 function pathOf(item: AgendaItem) {
@@ -40,31 +40,34 @@ function ItemList({ id, title, items, empty }: { id: string; title: string; item
 // What is late and what falls due soon, whatever the month on screen. A failure here never hides
 // the summary.
 export function Agenda() {
-  const { data: agenda, isPending, refetch } = useAgenda()
-
-  if (isPending) return <p role="status">Carregando vencimentos...</p>
-  if (!agenda) {
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar os vencimentos.</p>
-        <Button onClick={() => void refetch()}>Tentar novamente</Button>
-      </div>
-    )
-  }
-
   return (
-    <div className="flex flex-col gap-4">
-      <ItemList id="agenda-overdue" title="Atrasados" items={agenda.overdue} empty="Nada atrasado." />
-      <ItemList
-        id="agenda-upcoming"
-        title="Próximos 7 dias"
-        items={agenda.upcoming}
-        empty="Nada vence nos próximos 7 dias."
-      />
-      <div className="flex justify-between gap-2 rounded-lg border bg-white p-4">
-        <p className="text-muted-foreground">Comprometido em faturas futuras</p>
-        <p className="font-medium">{formatAmount(agenda.committed)}</p>
-      </div>
-    </div>
+    <Section
+      id="agenda"
+      title="Vencimentos"
+      level="h2"
+      titleClassName="text-xl font-semibold"
+      query={useAgenda()}
+      loading="Carregando vencimentos..."
+      failure="Não foi possível carregar os vencimentos."
+    >
+      {(agenda) => (
+        <div className="flex flex-col gap-4">
+          <ItemList id="agenda-overdue" title="Atrasados" items={agenda.overdue} empty="Nada atrasado." />
+          <ItemList
+            id="agenda-upcoming"
+            title="Próximos 7 dias"
+            items={agenda.upcoming}
+            empty="Nada vence nos próximos 7 dias."
+          />
+          <section
+            aria-labelledby="agenda-committed"
+            className="flex justify-between gap-2 rounded-lg border bg-white p-4"
+          >
+            <h3 id="agenda-committed" className="text-muted-foreground font-normal">Comprometido em faturas futuras</h3>
+            <p className="font-medium">{formatAmount(agenda.committed)}</p>
+          </section>
+        </div>
+      )}
+    </Section>
   )
 }

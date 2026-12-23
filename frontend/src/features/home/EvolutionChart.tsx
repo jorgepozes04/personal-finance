@@ -17,14 +17,24 @@ function toPoint(month: EvolutionMonth): Point {
   return { label: formatShortMonth(month.month), income: Number(month.income), expense: Number(month.expense), original: month }
 }
 
+// The color only marks the series in a swatch; the text stays in the normal color.
+function TooltipRow({ color, label, value }: { color: string; label: string; value: string }) {
+  return (
+    <p className="flex items-center gap-2">
+      <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: color }} />
+      {label}: {formatAmount(value)}
+    </p>
+  )
+}
+
 function ChartTooltip({ active, payload }: TooltipContentProps) {
   if (!active || !payload?.length) return null
   const { label, original } = payload[0].payload as Point
   return (
     <div className="rounded-md border bg-white p-2 shadow-sm">
       <p className="font-medium">{label}</p>
-      <p style={{ color: INCOME_COLOR }}>Entradas: {formatAmount(original.income)}</p>
-      <p style={{ color: EXPENSE_COLOR }}>Saídas: {formatAmount(original.expense)}</p>
+      <TooltipRow color={INCOME_COLOR} label="Entradas" value={original.income} />
+      <TooltipRow color={EXPENSE_COLOR} label="Saídas" value={original.expense} />
     </div>
   )
 }
