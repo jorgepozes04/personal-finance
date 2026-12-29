@@ -17,19 +17,19 @@ class DemoDataTest {
     private static final LocalDate TODAY = LocalDate.of(2027, 1, 15);
 
     @Test
-    void coversTheCurrentMonthAndTheFiveBeforeIt() {
+    void coversTheCurrentMonthAndTheElevenBeforeIt() {
         var months = DemoData.plan(TODAY).transactions().stream().map(t -> YearMonth.from(t.dueOn())).distinct()
                 .sorted().toList();
 
         assertThat(months).containsExactlyElementsOf(
-                IntStream.range(0, 6).mapToObj(i -> YearMonth.of(2026, 8).plusMonths(i)).toList());
+                IntStream.range(0, 12).mapToObj(i -> YearMonth.of(2026, 2).plusMonths(i)).toList());
     }
 
     @Test
     void everyPastMonthHasSettledSalaryAndRent() {
         var transactions = DemoData.plan(TODAY).transactions();
 
-        for (var month = YearMonth.of(2026, 8); month.isBefore(YearMonth.of(2027, 1)); month = month.plusMonths(1)) {
+        for (var month = YearMonth.of(2026, 2); month.isBefore(YearMonth.of(2027, 1)); month = month.plusMonths(1)) {
             var day5 = month.atDay(5);
             var day10 = month.atDay(10);
             assertThat(transactions).filteredOn(t -> t.category().equals("Salário") && t.dueOn().equals(day5))
@@ -78,7 +78,9 @@ class DemoDataTest {
     @Test
     void paysEveryInvoiceAlreadyDueOnItsDueDate() {
         assertThat(DemoData.plan(TODAY).payments()).containsExactly(
-                payment("2026-09-05"), payment("2026-10-05"), payment("2026-11-05"), payment("2026-12-05"),
+                payment("2026-03-05"), payment("2026-04-05"), payment("2026-05-05"), payment("2026-06-05"),
+                payment("2026-07-05"), payment("2026-08-05"), payment("2026-09-05"), payment("2026-10-05"),
+                payment("2026-11-05"), payment("2026-12-05"),
                 payment("2027-01-05"));
     }
 
@@ -88,13 +90,27 @@ class DemoDataTest {
                 .last().isEqualTo(LocalDate.of(2026, 12, 5));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "2027-01-15", "2027-01-29", "2026-12-30" })
+    void twoExpensesAreAlwaysComingUp(String date) {
+        var today = LocalDate.parse(date);
+
+        assertThat(DemoData.plan(today).transactions()).filteredOn(t -> t.description().equals("Conta de água")
+                || t.description().equals("Seguro do carro"))
+                .extracting(t -> t.description(), t -> t.amount(), t -> t.dueOn(), t -> t.category(),
+                        t -> t.settledOn())
+                .containsExactly(
+                        tuple("Conta de água", new BigDecimal("95.00"), today.plusDays(2), "Moradia", null),
+                        tuple("Seguro do carro", new BigDecimal("240.00"), today.plusDays(5), "Transporte", null));
+    }
+
     private static DemoData.PlannedPayment payment(String dueOn) {
         var date = LocalDate.parse(dueOn);
         return new DemoData.PlannedPayment(YearMonth.from(date), date);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "2027-01-15", "2028-02-29", "2027-03-01", "2027-01-01", "2027-01-08", "2027-01-31" })
+    @ValueSource(strings = { "2027-01-15", "2028-02-29", "2027-03-01", "2027-01-01", "2027-01-08", "2027-01-31", "2027-01-29" })
     void nothingHappensAfterToday(String date) {
         var today = LocalDate.parse(date);
         var plan = DemoData.plan(today);

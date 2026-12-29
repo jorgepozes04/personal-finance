@@ -10,9 +10,9 @@ import java.util.TreeMap;
 import com.personalfinance.card.model.InstallmentPlan;
 
 /**
- * The fictitious content of the demo account, relative to the day it is loaded: the current month and the five before
- * it. What is due before that day is settled or paid on its due date; the rest stays pending. Pure, so it is tested
- * apart from the database. Categories are the initial ones, by name.
+ * The fictitious content of the demo account, relative to the day it is loaded: the current month and the eleven before
+ * it, and two expenses in the next days. What is due before that day is settled or paid on its due date; the rest stays
+ * pending. Pure, so it is tested apart from the database. Categories are the initial ones, by name.
  */
 public final class DemoData {
 
@@ -21,10 +21,10 @@ public final class DemoData {
     public static final String PASSWORD = "demonstracao";
     public static final String NAME = "Conta de demonstração";
 
-    private static final int PAST_MONTHS = 5;
+    private static final int PAST_MONTHS = 11;
     private static final PlannedCard CARD = new PlannedCard("Cartão Roxo", new BigDecimal("8000.00"), 25, 5);
 
-    /** Plain transactions of every month, with one amount per month, the oldest first, so the charts vary. */
+    /** Plain transactions of every month. The amounts repeat in turn, from the oldest month, so the charts vary. */
     private static final List<Monthly> MONTHLY = List.of(
             new Monthly("Supermercado", "Alimentação", 8, "820.40", "905.15", "776.90", "861.30", "1040.75", "889.60"),
             new Monthly("Combustível", "Transporte", 14, "260.00", "310.50", "245.80", "298.00", "335.20", "280.00"),
@@ -80,10 +80,14 @@ public final class DemoData {
                 transactions.add(transaction("Aluguel", "1800.00", month.atDay(10), "Moradia", today));
             }
             for (var monthly : MONTHLY) {
-                transactions.add(transaction(monthly.description(), monthly.amounts()[i], month.atDay(monthly.day()),
+                var amount = monthly.amounts()[i % monthly.amounts().length];
+                transactions.add(transaction(monthly.description(), amount, month.atDay(monthly.day()),
                         monthly.category(), today));
             }
         }
+        // Always pending and within seven days, so the home page has something coming up on any day.
+        transactions.add(transaction("Conta de água", "95.00", today.plusDays(2), "Moradia", today));
+        transactions.add(transaction("Seguro do carro", "240.00", today.plusDays(5), "Transporte", today));
         return List.copyOf(transactions);
     }
 

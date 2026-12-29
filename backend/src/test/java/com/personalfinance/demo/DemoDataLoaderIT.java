@@ -67,6 +67,19 @@ class DemoDataLoaderIT {
     }
 
     @Test
+    void theChartHasTwelveMonthsAndSomethingIsComingUp() {
+        var client = loggedIn();
+
+        var evolution = get(client, "/api/dashboard/evolution?month=" + YearMonth.now(clock));
+        assertThat(evolution.size()).isEqualTo(12);
+        evolution.forEach(month -> assertThat(month.get("expense").asString()).isNotEqualTo("0.00"));
+
+        var upcoming = get(client, "/api/dashboard/agenda").get("upcoming");
+        assertThat(upcoming.valueStream().map(item -> item.get("description").asString()))
+                .contains("Conta de água", "Seguro do carro");
+    }
+
+    @Test
     void onlyTheOccurrencesDueBeforeTodayAreSettled() {
         assertThat(jdbcTemplate.queryForList("SELECT description || ' ' || status FROM transactions"
                 + " WHERE rule_id IS NOT NULL AND due_on < DATE '2027-01-01' ORDER BY due_on", String.class))
