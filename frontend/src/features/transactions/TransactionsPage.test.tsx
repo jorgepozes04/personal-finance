@@ -746,6 +746,26 @@ describe('invoices of the month', () => {
     expect(await screen.findByRole('link', { name: 'Nubank' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['some invoices', [nubank]],
+    ['no invoices', []],
+  ])('showsWhenRefreshingMonthInvoicesFails with %s', async (_, invoices) => {
+    routes[DECEMBER_INVOICES] = () => Response.json(invoices)
+    const user = await openList()
+    await waitFor(() => expect(screen.queryByText('Carregando faturas...')).not.toBeInTheDocument())
+    routes[DECEMBER_INVOICES] = status(502)
+    await queryClient.refetchQueries({ queryKey: ['invoices', '2026-12'] })
+
+    const section = await screen.findByRole('region', { name: 'Faturas' })
+    expect(within(section).getByRole('alert')).toHaveTextContent(OUTDATED)
+    expect(within(section).queryAllByRole('listitem')).toHaveLength(invoices.length)
+    routes[DECEMBER_INVOICES] = () => Response.json(invoices)
+    await user.click(within(section).getByRole('button', { name: 'Tentar novamente' }))
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: /dezembro/i })).toHaveFocus()
+  })
+
   it('keeps the invoices when the transactions cannot be loaded', async () => {
     routes[DECEMBER_INVOICES] = () => Response.json([nubank])
     routes[DECEMBER] = networkFailure

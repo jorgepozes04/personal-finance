@@ -8,8 +8,7 @@ export const CATEGORIES_KEY = ['categories']
 const STALE_AFTER_CHANGE = [CATEGORIES_KEY, ['transactions'], ['transaction'], ['recurring-rules'], ['recurring-rule']]
 
 export function useCategories() {
-  // The screen offers its own "Tentar novamente".
-  return useQuery({ queryKey: CATEGORIES_KEY, queryFn: fetchCategories, retry: false })
+  return useQuery({ queryKey: CATEGORIES_KEY, queryFn: fetchCategories })
 }
 
 export function useCategoryMutation<TInput>(save: (input: TInput) => Promise<unknown>) {

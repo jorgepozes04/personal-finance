@@ -89,7 +89,7 @@ function RecurringRuleForm({ rule, reload }: { rule?: RecurringRule; reload?: Re
   useFocusFirstInvalid(formRef, save.error)
 
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
-  const categoryShown = categories.isSuccess && categoryOptions(categories.data, kind, rule?.category).length > 0
+  const categoryShown = categories.data !== undefined && categoryOptions(categories.data, kind, rule?.category).length > 0
   const general = generalError(save.error, ['description', ...CHECKED_FIELDS, ...(categoryShown ? ['categoryId'] : [])])
 
   function handleKind(next: Category['type']) {
@@ -204,7 +204,7 @@ function RecurringRuleForm({ rule, reload }: { rule?: RecurringRule; reload?: Re
           onEdit={() => clearError('endsOn')}
           {...checked('endsOn')}
         />
-        <Button ref={submit} type="submit" disabled={save.isPending || !categories.isSuccess}>Salvar</Button>
+        <Button ref={submit} type="submit" disabled={save.isPending || !categories.data}>Salvar</Button>
       </form>
       {rule && <DeleteRule rule={rule} />}
     </div>

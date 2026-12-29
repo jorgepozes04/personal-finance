@@ -4,9 +4,8 @@ import { fetchCard, fetchCards } from '../../api/cards'
 
 const STALE_AFTER_CHANGE = [['cards'], ['card']]
 
-// The screens offer their own "Tentar novamente".
 export function useCards() {
-  return useQuery({ queryKey: ['cards'], queryFn: fetchCards, retry: false })
+  return useQuery({ queryKey: ['cards'], queryFn: fetchCards })
 }
 
 // Not cached after the form closes, for the same reason as useRecurringRule.
@@ -14,7 +13,6 @@ export function useCard(id: string) {
   return useQuery({
     queryKey: ['card', id],
     queryFn: () => fetchCard(id),
-    retry: false,
     gcTime: 0,
   })
 }

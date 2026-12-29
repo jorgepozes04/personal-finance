@@ -2,9 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, isNotFound } from '../../api/client'
 import { fetchTransaction, fetchTransactions } from '../../api/transactions'
 
-// The screens offer their own "Tentar novamente".
 export function useTransactions(month: string) {
-  return useQuery({ queryKey: ['transactions', month], queryFn: () => fetchTransactions(month), retry: false })
+  return useQuery({ queryKey: ['transactions', month], queryFn: () => fetchTransactions(month) })
 }
 
 // Not cached after the form closes: it fills its fields only once, so opening it from an old
@@ -13,7 +12,6 @@ export function useTransaction(id: string) {
   return useQuery({
     queryKey: ['transaction', id],
     queryFn: () => fetchTransaction(id),
-    retry: false,
     gcTime: 0,
   })
 }

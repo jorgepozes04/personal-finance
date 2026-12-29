@@ -79,7 +79,7 @@ function TransactionForm({ transaction, reload }: { transaction?: Transaction; r
 
   const income = kind === 'INCOME'
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
-  const categoryShown = categories.isSuccess && categoryOptions(categories.data, kind, transaction?.category).length > 0
+  const categoryShown = categories.data !== undefined && categoryOptions(categories.data, kind, transaction?.category).length > 0
   const shownFields = ['description', 'amount', 'dueOn', ...(categoryShown ? ['categoryId'] : []), ...(paid ? ['settledOn'] : [])]
   const general = generalError(save.error, shownFields)
   const month = transaction ? transaction.dueOn.slice(0, 7) : currentMonth()
@@ -197,7 +197,7 @@ function TransactionForm({ transaction, reload }: { transaction?: Transaction; r
             )}
           </>
         )}
-        <Button type="submit" disabled={save.isPending || !categories.isSuccess}>Salvar</Button>
+        <Button type="submit" disabled={save.isPending || !categories.data}>Salvar</Button>
       </form>
       {transaction && !transaction.ruleId && <DeleteTransaction transaction={transaction} />}
     </div>

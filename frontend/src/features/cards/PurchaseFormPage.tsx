@@ -78,7 +78,7 @@ function PurchaseForm({ cards, purchase, initialCardId = '', reload }: FormProps
 
   const locked = purchase?.locked ?? false
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
-  const categoryShown = categories.isSuccess
+  const categoryShown = categories.data !== undefined
   const general = generalError(save.error, [
     ...CHECKED_FIELDS,
     'description',
@@ -225,7 +225,7 @@ function PurchaseForm({ cards, purchase, initialCardId = '', reload }: FormProps
             onChange={setCategoryId}
           />
           {!locked && (
-            <Button ref={submit} type="submit" disabled={save.isPending || !categories.isSuccess}>
+            <Button ref={submit} type="submit" disabled={save.isPending || !categories.data}>
               Salvar
             </Button>
           )}

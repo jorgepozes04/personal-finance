@@ -9,6 +9,7 @@ import {
   deferred,
   json,
   networkFailure,
+  status,
   queryClient,
   renderLoggedIn,
   routes,
@@ -344,6 +345,19 @@ describe('creating a purchase', () => {
 })
 
 describe('editing a purchase', () => {
+  it('keepsTheFormUsableWhenACategoryRefreshFails', async () => {
+    await openEdit()
+    routes[CATEGORIES] = status(502)
+
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+    await waitFor(() => expect(queryClient.getQueryState(['categories'])?.status).toBe('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(screen.getByLabelText('Categoria')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+    expect(screen.queryByText('Não foi possível carregar as categorias.')).not.toBeInTheDocument()
+  })
+
   it('fills the fields from the purchase', async () => {
     await openEdit()
 

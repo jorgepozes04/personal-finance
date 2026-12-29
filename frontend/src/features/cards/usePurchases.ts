@@ -8,7 +8,6 @@ export function usePurchase(id: string) {
   return useQuery({
     queryKey: ['purchase', id],
     queryFn: () => fetchPurchase(id),
-    retry: false,
     gcTime: 0,
   })
 }

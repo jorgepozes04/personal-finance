@@ -59,7 +59,7 @@ export function TransactionsPage() {
       {missing?.month === month && <p role="alert" className="text-red-700">{missing.message}</p>}
       {isRefetchError && <RefreshError onRetry={() => void refetch()} focusAfter={title} />}
       {content}
-      <MonthInvoices month={month} />
+      <MonthInvoices month={month} focusAfter={title} />
     </div>
   )
 }

@@ -13,6 +13,5 @@ export function useSession() {
       if (!signal.aborted && previous && previous.id !== user?.id) forgetUserData(client)
       return user
     },
-    retry: false,
   })
 }

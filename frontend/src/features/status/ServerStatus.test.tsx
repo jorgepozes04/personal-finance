@@ -1,12 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { createQueryClient } from '../../queryClient'
 import { ServerStatus } from './ServerStatus'
 
 function renderWithFetch(fetchStub: () => Promise<Response>) {
   vi.stubGlobal('fetch', vi.fn(fetchStub))
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={createQueryClient()}>
       <ServerStatus />
     </QueryClientProvider>,
   )

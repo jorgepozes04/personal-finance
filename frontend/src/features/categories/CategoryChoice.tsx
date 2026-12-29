@@ -15,7 +15,8 @@ type Props = {
 
 export function CategoryChoice({ categories, kind, current, value, error, onChange }: Props) {
   if (categories.isPending) return <p role="status">Carregando categorias...</p>
-  if (categories.isError) {
+  // A failed refresh keeps the list already loaded, so the form stays usable.
+  if (!categories.data) {
     return (
       <div className="flex flex-col items-start gap-2">
         <p role="alert">Não foi possível carregar as categorias.</p>

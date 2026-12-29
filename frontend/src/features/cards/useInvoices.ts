@@ -10,23 +10,21 @@ export function refreshCardData(queryClient: QueryClient) {
   return Promise.all(STALE_AFTER_CHANGE.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
-// The screens offer their own "Tentar novamente".
 export function useCardInvoices(cardId: string) {
   return useQuery({
     queryKey: ['invoices', 'card', cardId],
     queryFn: () => fetchCardInvoices(cardId),
-    retry: false,
   })
 }
 
 // The invoices due in a month, of all cards.
 export function useInvoices(month: string) {
-  return useQuery({ queryKey: ['invoices', month], queryFn: () => fetchInvoices(month), retry: false })
+  return useQuery({ queryKey: ['invoices', month], queryFn: () => fetchInvoices(month) })
 }
 
 // Not cached after the screen closes, so that a payment screen never starts from an old copy.
 export function useInvoice(id: string) {
-  return useQuery({ queryKey: ['invoice', id], queryFn: () => fetchInvoice(id), retry: false, gcTime: 0 })
+  return useQuery({ queryKey: ['invoice', id], queryFn: () => fetchInvoice(id), gcTime: 0 })
 }
 
 // A 404 means the invoice is gone and a 409 that its state is another one, so what is on screen

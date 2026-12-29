@@ -5,9 +5,8 @@ import { fetchRecurringRule, fetchRecurringRules } from '../../api/recurringRule
 // Saving or deleting a rule also creates, changes or removes its transactions.
 const STALE_AFTER_CHANGE = [['recurring-rules'], ['recurring-rule'], ['transactions'], ['transaction']]
 
-// The screens offer their own "Tentar novamente".
 export function useRecurringRules() {
-  return useQuery({ queryKey: ['recurring-rules'], queryFn: fetchRecurringRules, retry: false })
+  return useQuery({ queryKey: ['recurring-rules'], queryFn: fetchRecurringRules })
 }
 
 // Not cached after the form closes, for the same reason as useTransaction.
@@ -15,7 +14,6 @@ export function useRecurringRule(id: string) {
   return useQuery({
     queryKey: ['recurring-rule', id],
     queryFn: () => fetchRecurringRule(id),
-    retry: false,
     gcTime: 0,
   })
 }

@@ -1,8 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { ApiError } from './api/client'
 
-const MAX_RETRIES = 3
-
 export const SESSION_KEY = ['session']
 
 export function isUnauthorized(error: unknown): boolean {
@@ -32,10 +30,8 @@ export function createQueryClient(): QueryClient {
     mutationCache: new MutationCache({ onError: endExpiredSession }),
     // The API may be on this machine, so requests must not wait for internet access.
     defaultOptions: {
-      queries: {
-        networkMode: 'always',
-        retry: (failures, error) => !isUnauthorized(error) && failures < MAX_RETRIES,
-      },
+      // The screens offer their own "Tentar novamente", so queries do not retry by themselves.
+      queries: { networkMode: 'always', retry: false },
       mutations: { networkMode: 'always' },
     },
   })
