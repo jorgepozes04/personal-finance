@@ -36,6 +36,10 @@ abstract class ThrottleFilter extends OncePerRequestFilter {
     /** Also counts the request, where the limit is on attempts. */
     protected abstract boolean isOverTheLimit(HttpServletRequest request);
 
+    /** Runs after a request that was let through, however it ended. */
+    protected void afterRequest(HttpServletRequest request) {
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !matcher.matches(request);
@@ -45,7 +49,11 @@ abstract class ThrottleFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         if (!isOverTheLimit(request)) {
-            chain.doFilter(request, response);
+            try {
+                chain.doFilter(request, response);
+            } finally {
+                afterRequest(request);
+            }
             return;
         }
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, message);

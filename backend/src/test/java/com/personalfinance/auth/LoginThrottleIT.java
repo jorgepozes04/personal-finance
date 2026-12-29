@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -105,6 +109,44 @@ class LoginThrottleIT {
         clock.set(NOW.plusMinutes(15));
 
         assertThat(login(client, email, PASSWORD).statusCode()).isEqualTo(204);
+    }
+
+    @Test
+    void anEmailLongerThanAnyAccountCanHaveIsNotRecorded() {
+        var client = new ApiClient(port);
+        var email = "a".repeat(250) + "@example.com";
+
+        failTimes(client, email, 6);
+    }
+
+    @Test
+    void parallelWrongPasswordsGetNoMoreThanTheMaximum() throws Exception {
+        var email = register(new ApiClient(port));
+        var clients = new ArrayList<ApiClient>();
+        for (int i = 0; i < 20; i++) {
+            var client = new ApiClient(port);
+            client.get("/api/auth/me"); // the CSRF cookie, so the logins below send only the login
+            clients.add(client);
+        }
+        var start = new CountDownLatch(1);
+        var statuses = new ArrayList<Future<Integer>>();
+        try (var executor = Executors.newFixedThreadPool(clients.size())) {
+            for (var client : clients) {
+                statuses.add(executor.submit(() -> {
+                    start.await();
+                    return login(client, email, "senha-errada").statusCode();
+                }));
+            }
+            start.countDown();
+            var counts = new ArrayList<Integer>();
+            for (var status : statuses) {
+                counts.add(status.get());
+            }
+
+            assertThat(counts).filteredOn(status -> status == 401).hasSize(5);
+            assertThat(counts).filteredOn(status -> status == 429).hasSize(15);
+        }
+        assertThat(login(new ApiClient(port), email, PASSWORD).statusCode()).isEqualTo(429);
     }
 
     private void failTimes(ApiClient client, String email, int times) {

@@ -28,7 +28,7 @@ public class SecurityConfig {
 
     private static final Duration HOUR = Duration.ofHours(1);
 
-    /** Login failures per e-mail. The login filter reads it; the login handlers write it. */
+    /** Login failures per e-mail. The login filter takes and gives back attempts; the login handlers record them. */
     @Bean
     AttemptLimiter loginAttempts(AuthLimits limits, Clock clock) {
         return new AttemptLimiter(limits.loginFailures(), limits.loginWindow(), limits.loginLockout(), clock);

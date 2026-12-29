@@ -90,6 +90,60 @@ class AttemptLimiterTest {
         assertThat(limiter.isBlocked("bia")).isTrue();
     }
 
+    @Test
+    void reservationsInFlightCountTowardsTheMaximum() {
+        assertThat(limiter.tryReserve("ana")).isTrue();
+        assertThat(limiter.tryReserve("ana")).isTrue();
+        assertThat(limiter.tryReserve("ana")).isTrue();
+
+        assertThat(limiter.tryReserve("ana")).isFalse();
+        assertThat(limiter.tryReserve("bia")).isTrue();
+
+        limiter.release("ana");
+        assertThat(limiter.tryReserve("ana")).isTrue();
+    }
+
+    @Test
+    void aFailureRecordedDuringTheReservationStaysAfterTheRelease() {
+        for (int i = 0; i < 3; i++) {
+            assertThat(limiter.tryReserve("ana")).isTrue();
+            limiter.recordFailure("ana");
+            limiter.release("ana");
+        }
+
+        assertThat(limiter.isBlocked("ana")).isTrue();
+        assertThat(limiter.tryReserve("ana")).isFalse();
+    }
+
+    @Test
+    void releasesAndResetsKeepTheCountOfOtherReservations() {
+        limiter.release("ana");
+        limiter.tryReserve("ana");
+        limiter.release("ana");
+        limiter.release("ana");
+        for (int i = 0; i < 3; i++) {
+            assertThat(limiter.tryReserve("ana")).isTrue();
+        }
+
+        limiter.reset("ana");
+
+        assertThat(limiter.tryReserve("ana")).isFalse();
+    }
+
+    @Test
+    void aReservationInFlightOutlivesTheWindow() {
+        for (int i = 0; i < 3; i++) {
+            limiter.tryReserve("ana");
+        }
+
+        clock.set(START.plus(WINDOW).plusMinutes(1));
+        limiter.isBlocked("bia");
+
+        assertThat(limiter.tryReserve("ana")).isFalse();
+        limiter.release("ana");
+        assertThat(limiter.tryReserve("ana")).isTrue();
+    }
+
     private void failTimes(String key, int times) {
         for (int i = 0; i < times; i++) {
             limiter.recordFailure(key);
