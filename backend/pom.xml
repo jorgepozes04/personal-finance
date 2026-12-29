@@ -109,6 +109,8 @@
                         <app.demo-data>false</app.demo-data>
                         <!-- The tests register many accounts from one address. -->
                         <app.auth.registrations-per-hour>1000000</app.auth.registrations-per-hour>
+                        <!-- The tests move the application clock by days after logging in. -->
+                        <app.session.max-age>3650d</app.session.max-age>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -121,6 +123,8 @@
                         <app.demo-data>false</app.demo-data>
                         <!-- The tests register many accounts from one address. -->
                         <app.auth.registrations-per-hour>1000000</app.auth.registrations-per-hour>
+                        <!-- The tests move the application clock by days after logging in. -->
+                        <app.session.max-age>3650d</app.session.max-age>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

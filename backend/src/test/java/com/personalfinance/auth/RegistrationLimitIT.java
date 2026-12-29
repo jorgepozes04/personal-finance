@@ -43,6 +43,19 @@ class RegistrationLimitIT {
                 .isEqualTo("Muitos cadastros feitos desta rede. Tente de novo mais tarde.");
     }
 
+    @Test
+    void behindTheProxyTheClientsAddressIsCounted() {
+        // localhost is a trusted proxy, so X-Forwarded-For names the client, as nginx does in production.
+        var first = new ApiClient(port).withHeader("X-Forwarded-For", "203.0.113.9");
+        assertThat(register(first, "senha-segura").statusCode()).isEqualTo(201);
+        assertThat(register(first, "senha-segura").statusCode()).isEqualTo(201);
+        assertThat(register(first, "senha-segura").statusCode()).isEqualTo(429);
+
+        var second = new ApiClient(port).withHeader("X-Forwarded-For", "203.0.113.10");
+
+        assertThat(register(second, "senha-segura").statusCode()).isEqualTo(201);
+    }
+
     private static java.net.http.HttpResponse<String> register(ApiClient client, String password) {
         var email = "ana-" + UUID.randomUUID() + "@example.com";
         return client.postJson("/api/auth/register", JSON.writeValueAsString(

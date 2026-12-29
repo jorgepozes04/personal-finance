@@ -27,9 +27,13 @@ management:
         include: health
 
 server:
+  # Behind nginx: X-Forwarded-Proto says whether the browser used HTTPS, which marks the cookies Secure and
+  # turns on HSTS, and X-Forwarded-For gives the client's address. Only internal addresses are trusted.
+  forward-headers-strategy: native
   servlet:
     session:
-      timeout: 7d
+      # Without requests for this long, the session ends.
+      timeout: ${SESSION_IDLE_TIMEOUT:2h}
       cookie:
         http-only: true
         same-site: lax
@@ -46,5 +50,10 @@ app:
     login-lockout: 15m
     # Registration attempts per address per hour.
     registrations-per-hour: 10
+  session:
+    # After this long from the login, the session ends even if in use.
+    max-age: ${SESSION_MAX_AGE:12h}
+    # A login beyond this ends the user's least recently used session.
+    max-per-user: 5
   # When true, the demo account demo@example.com is created at startup, unless it exists.
   demo-data: ${DEMO_DATA:false}
