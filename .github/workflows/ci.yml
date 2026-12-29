@@ -54,6 +54,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      # Throwaway credentials for a database that lives only during this job.
+      # Written first: without them, compose fails in the log and cleanup steps and hides the real error.
+      - run: printf 'POSTGRES_USER=ci\nPOSTGRES_PASSWORD=ci-password\n' > .env
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -63,8 +66,6 @@ jobs:
         working-directory: e2e
       - run: npm run unit
         working-directory: e2e
-      # Throwaway credentials for a database that lives only during this job.
-      - run: printf 'POSTGRES_USER=ci\nPOSTGRES_PASSWORD=ci-password\n' > .env
       - run: docker compose --profile app up -d --build --wait
       - run: npx playwright install --with-deps chromium
         working-directory: e2e
