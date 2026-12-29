@@ -24,15 +24,15 @@ async function signIn(browser: Browser, width: number, height: number) {
   return page
 }
 
-// Saves what is on screen once the page has finished loading and shows no error.
+// Saves what is on screen once nothing says it is loading and there is no error. The caller first waits for something
+// of the new page: after a client-side navigation, the old page may still be there.
 async function save(page: Page, name: string, { fullPage = false } = {}) {
-  await page.waitForLoadState('networkidle')
   await expect(page.getByText('Carregando')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.evaluate('document.fonts.ready')
-  // The chart animates its bars in after the data arrives.
   // Out of the way, so that no link shows as hovered.
   await page.mouse.move(0, 0)
+  // The chart animates its bars in after the data arrives.
   await page.waitForTimeout(2000)
   await page.screenshot({ path: join(OUTPUT, `${name}.png`), fullPage })
   console.log(`${name}.png`)
