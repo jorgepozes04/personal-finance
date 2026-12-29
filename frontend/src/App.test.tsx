@@ -414,7 +414,9 @@ describe('switch to another user in another tab', () => {
 
     await switchToBia()
 
-    expect(await screen.findByText('Olá, Bia')).toBeInTheDocument()
+    // The old screen may show the new name for a moment before the key change replaces it, so
+    // wait for the final screen instead of holding on to the first element found.
+    await waitFor(() => expect(screen.getByText('Olá, Bia')).toBeInTheDocument())
     expect(queryClient.getQueryData(['probe'])).toBeUndefined()
   })
 
