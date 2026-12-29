@@ -21,7 +21,7 @@ Um formulário aberto em outra aba ou dispositivo podia sobrescrever, sem aviso,
 - Quitar, desfazer a quitação e pular não mudam a versão. Reativar um mês pulado também não, a menos que ele receba valores diferentes do fixo ([decisão 7](0007-stored-occurrences.md)).
 - Editar um lançamento fixo muda também a versão das ocorrências que ele altera.
 - A edição envia a versão que o formulário tinha ao ser aberto, e a API a confere sob o bloqueio pessimista da linha. Se for antiga, responde 409 com `code: "STALE_VERSION"`. A tela mantém o que foi digitado até a pessoa pedir "Carregar a versão atual".
-- Não usamos o `@Version` do JPA: ele incrementa a cada escrita, então quitar um lançamento ou pagar uma fatura invalidaria um formulário de edição aberto, sem que nada do que ele edita tivesse mudado.
+- Não usamos o `@Version` do JPA: ele incrementa a cada escrita, então quitar ou pular um lançamento invalidaria um formulário de edição aberto, sem que nada do que ele edita tivesse mudado.
 - Esperas por bloqueio de linha têm limite (`app.database.lock-timeout`, 10s). Estourado o limite, ou em caso de *deadlock*, a resposta é 409 "Os dados mudaram enquanto você salvava. Tente de novo.".
 
 ## Consequências
