@@ -1,4 +1,4 @@
-import { useEffect, useRef, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { createCategory, updateCategory, type Category } from '../../api/categories'
 import { ApiError } from '../../api/client'
@@ -64,8 +64,11 @@ type EditProps = { category: Category; onSaved: () => void; onCancel: () => void
 
 export function EditCategoryForm({ category, onSaved, onCancel }: EditProps) {
   const formRef = useRef<HTMLFormElement>(null)
+  // The category as the form opened it: a background refresh changes the prop but not the fields, so the save must
+  // not claim the newer version.
+  const [loaded] = useState(category)
   const update = useCategoryMutation((input: { name: string; color: string }) =>
-    updateCategory(category.id, { ...input, archived: category.archived, version: category.version }),
+    updateCategory(category.id, { ...input, archived: loaded.archived, version: loaded.version }),
   )
   const fieldErrors = fieldErrorsOf(update.error)
   useFocusFirstInvalid(formRef, update.error)

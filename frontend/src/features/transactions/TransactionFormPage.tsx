@@ -57,14 +57,17 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
   const [amountError, setAmountError] = useState<string>()
   const [dueOnError, setDueOnError] = useState<string>()
   const [settledOnError, setSettledOnError] = useState<string>()
+  // The version the form opened: a background refresh changes the prop but not the fields, so the save must not
+  // claim the newer version.
+  const [loadedVersion] = useState(transaction?.version)
   const save = useTransactionMutation((input: CreateTransactionInput) =>
-    transaction
+    transaction && loadedVersion !== undefined
       ? updateTransaction(transaction.id, {
           description: input.description,
           amount: input.amount,
           dueOn: input.dueOn,
           categoryId: input.categoryId,
-          version: transaction.version,
+          version: loadedVersion,
         })
       : createTransaction(input),
   )

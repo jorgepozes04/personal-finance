@@ -49,9 +49,12 @@ function CardForm({ card }: { card?: Card }) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
+  // The card as the form opened it: a background refresh changes the prop but not the fields, so the save must not
+  // claim the newer version.
+  const [loaded] = useState(card)
   const save = useCardMutation((input: CreateCardInput & { archived?: boolean }) =>
-    card
-      ? updateCard(card.id, { ...input, archived: input.archived ?? card.archived, version: card.version })
+    card && loaded
+      ? updateCard(card.id, { ...input, archived: input.archived ?? loaded.archived, version: loaded.version })
       : createCard(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)

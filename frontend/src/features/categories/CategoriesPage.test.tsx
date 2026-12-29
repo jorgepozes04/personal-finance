@@ -225,6 +225,23 @@ describe('editing', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Editar Casa' })).toHaveFocus())
   })
 
+  it('sends the version it loaded even after a background refresh brings a newer one', async () => {
+    const user = await openPage()
+    routes['PUT /api/categories/c2'] = () => Response.json(housing)
+
+    await user.click(screen.getByRole('button', { name: 'Editar Moradia' }))
+    serves([salary, { ...housing, color: '#000000', version: 9 }, food, gifts])
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+    await waitFor(() =>
+      expect(queryClient.getQueryData<Category[]>(['categories'])?.find((c) => c.id === 'c2')?.version).toBe(9),
+    )
+    const form = screen.getByRole('form', { name: 'Editar Moradia' })
+    await user.click(within(form).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(bodiesOf('PUT /api/categories/c2')).toHaveLength(1))
+    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Moradia', color: '#2563eb', archived: false, version: 4 }])
+  })
+
   it('restores the row on cancel and returns focus to its Editar button', async () => {
     const user = await openPage()
 

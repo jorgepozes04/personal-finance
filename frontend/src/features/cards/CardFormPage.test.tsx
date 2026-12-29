@@ -211,6 +211,19 @@ describe('editing a card', () => {
     ])
   })
 
+  it('sends the version it loaded even after a background refresh brings a newer one', async () => {
+    routes[SAVE] = () => Response.json(visa)
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...visa, name: 'Visa nova', version: 4 })
+
+    await queryClient.refetchQueries({ queryKey: ['card', 'k1'] })
+    await waitFor(() => expect(queryClient.getQueryData<Card>(['card', 'k1'])?.version).toBe(4))
+    await save(user)
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toEqual({ name: 'Visa', limit: '5000.00', closingDay: 25, dueDay: 5, archived: false, version: 3 })
+  })
+
   it('refreshes the list and the card after saving', async () => {
     routes[SAVE] = () => Response.json(visa)
     const user = await openEdit()

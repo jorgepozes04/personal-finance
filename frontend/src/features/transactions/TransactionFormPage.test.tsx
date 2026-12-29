@@ -326,6 +326,25 @@ describe('editing a transaction', () => {
     })
   })
 
+  it('sends the version it loaded even after a background refresh brings a newer one', async () => {
+    routes[SAVE] = () => Response.json(rent)
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00', version: 3 })
+
+    await queryClient.refetchQueries({ queryKey: ['transaction', 't1'] })
+    await waitFor(() => expect(queryClient.getQueryData<Transaction>(['transaction', 't1'])?.version).toBe(3))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toEqual({
+      description: 'Aluguel',
+      amount: '1500.00',
+      dueOn: '2026-12-05',
+      categoryId: 'c2',
+      version: 2,
+    })
+  })
+
   it('keeps what was typed when a background refresh fails', async () => {
     const user = await openEdit()
     await user.type(screen.getByLabelText('Descrição'), ' novo')
