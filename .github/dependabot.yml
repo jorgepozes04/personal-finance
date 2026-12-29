@@ -25,10 +25,18 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    ignore:
+      # A new major of Java or Node is a deliberate upgrade, not a routine PR.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /frontend
     schedule:
       interval: weekly
+    ignore:
+      # A new major of Java or Node is a deliberate upgrade, not a routine PR.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
