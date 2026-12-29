@@ -1,0 +1,10 @@
+target/
+
+# Local configuration stays out of the image
+**/.env
+**/.env.*
+
+**/*.log
+.idea/
+*.iml
+.vscode/

@@ -29,3 +29,5 @@ server:
 
 app:
   time-zone: America/Sao_Paulo
+  # When true, the demo account demo@example.com is created at startup, unless it exists.
+  demo-data: ${DEMO_DATA:false}

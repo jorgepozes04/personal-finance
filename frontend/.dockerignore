@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+
+# Local configuration stays out of the image
+**/.env
+**/.env.*
+
+**/*.log
+.idea/
+.vscode/
