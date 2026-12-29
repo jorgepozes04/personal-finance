@@ -24,7 +24,7 @@ As imagens mostram a conta de demonstração, com dados fictícios.
 <table>
   <tr>
     <td width="280"><img src="docs/screenshots/inicio-celular.png" width="260" alt="Página inicial em um celular"></td>
-    <td>No celular, a mesma aplicação se ajusta à largura da tela: o menu quebra em linhas e os quadros do resumo ficam um embaixo do outro.</td>
+    <td>No celular, a mesma aplicação se ajusta à largura da tela: os quadros do resumo ficam um embaixo do outro.</td>
   </tr>
 </table>
 
@@ -45,6 +45,8 @@ cp .env.example .env
 
 Antes de subir o banco pela primeira vez, troque `POSTGRES_USER` e `POSTGRES_PASSWORD` no `.env`. O Docker Compose e a API leem as credenciais de lá, e o `.env` nunca é versionado. Elas só valem na criação do banco: para trocá-las depois, altere a senha dentro do PostgreSQL ou recrie o volume, o que apaga os dados.
 
+Nos dois caminhos abaixo, o banco publica a porta 5432 na sua máquina. Se ela estiver ocupada, altere `POSTGRES_PORT` no `.env`.
+
 ### Com Docker
 
 Você só precisa do Git e do Docker em execução. Para começar com dados de exemplo, defina `DEMO_DATA=true` no `.env`. Depois:
@@ -55,7 +57,7 @@ docker compose --profile app up -d --build --wait
 
 Abra http://localhost:8000 e crie a sua conta. Se a porta 8000 estiver ocupada, altere `APP_PORT` no `.env`.
 
-Com `DEMO_DATA=true`, você também pode entrar na conta de demonstração, com seis meses de dados fictícios até o dia em que ela foi criada:
+Com `DEMO_DATA=true`, você também pode entrar na conta de demonstração, com doze meses de dados fictícios até o dia em que ela foi criada:
 
 - **E-mail:** `demo@example.com`
 - **Senha:** `demonstracao`
@@ -90,8 +92,6 @@ npm run dev
 Abra http://localhost:5173. Você verá a tela de login, com o aviso "Servidor online" e o link "Criar conta". Cadastre-se para entrar; a página inicial mostra uma saudação com o seu nome. As sessões ficam em memória, então reiniciar a API encerra o login. `DEMO_DATA=true` no `.env` também vale aqui.
 
 No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o `npm`, use `npm.cmd`.
-
-Se a porta 5432 estiver ocupada, altere `POSTGRES_PORT` no `.env`.
 
 ## O que já funciona
 
@@ -141,7 +141,7 @@ cd frontend
 npm run api:types
 ```
 
-Os testes de ponta a ponta usam um navegador contra a aplicação completa, então suba-a antes [com Docker](#com-docker). Cada execução cadastra uma conta nova no banco.
+Os testes de ponta a ponta usam um navegador contra a aplicação completa, então suba-a antes [com Docker](#com-docker). Além do Docker, eles precisam do Node.js 26. Cada execução cadastra uma conta nova no banco.
 
 ```bash
 cd e2e
@@ -178,6 +178,7 @@ card/          cartões, compras parceladas e faturas
   model/       entidades e enums
   dto/         dados que entram e saem pela API
   validation/  validações próprias da funcionalidade
+dashboard/     resumo, gráficos e vencimentos da página inicial
 demo/          dados da conta de demonstração
 shared/        configuração, banco, erros e validações comuns
 ```
