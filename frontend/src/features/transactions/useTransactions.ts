@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, isNotFound } from '../../api/client'
+import { ApiError, isNotFound, isUncertainWrite } from '../../api/client'
 import { fetchTransaction, fetchTransactions } from '../../api/transactions'
 
 export function useTransactions(month: string) {
@@ -34,10 +34,11 @@ export function useTransactionMutation<TInput>(
     mutationFn: save,
     onSuccess: refresh,
     // A 404 means the transaction is already gone and a 409 that its state is another one, so
-    // what is on screen is outdated.
+    // what is on screen is outdated. After a write without a response it may be.
     onError: async (error) => {
       const missing = isNotFound(error)
-      if (!missing && !(error instanceof ApiError && error.status === 409)) return
+      const conflict = error instanceof ApiError && error.status === 409
+      if (!missing && !conflict && !isUncertainWrite(error)) return
       await refresh()
       if (missing) onMissing?.(error)
     },

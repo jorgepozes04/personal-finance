@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiFetch } from './client'
+import { ApiError, UncertainWriteError, apiFetch } from './client'
 import { fetchMe, login } from './auth'
 
 function clearCookies() {
@@ -114,6 +114,52 @@ describe('apiFetch', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
 
     await expect(apiFetch('/api/auth/me')).resolves.toBeUndefined()
+  })
+})
+
+describe('a request without a response', () => {
+  beforeEach(() => {
+    clearCookies()
+    document.cookie = 'XSRF-TOKEN=abc; path=/'
+  })
+  afterEach(clearCookies)
+
+  it.each([
+    ['POST', new TypeError('Failed to fetch')],
+    ['PUT', new DOMException('The operation timed out.', 'TimeoutError')],
+    ['DELETE', new TypeError('Failed to fetch')],
+  ])('writeWithoutResponseIsUncertain: %s', async (method, failure) => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure))
+
+    const error = await apiFetch('/api/transactions', { method }).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(UncertainWriteError)
+    expect((error as UncertainWriteError).name).toBe('UncertainWriteError')
+    expect((error as UncertainWriteError).cause).toBe(failure)
+  })
+
+  it('readWithoutResponseIsNotUncertain', async () => {
+    const failure = new TypeError('Failed to fetch')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure))
+
+    await expect(apiFetch('/api/transactions')).rejects.toBe(failure)
+  })
+
+  it('keeps the error of a write the caller cancelled', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const failure = new DOMException('Aborted', 'AbortError')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure))
+
+    await expect(apiFetch('/api/transactions', { method: 'POST', signal: controller.signal })).rejects.toBe(failure)
+  })
+
+  it('keeps the error when the write was never sent', async () => {
+    clearCookies()
+    const failure = new TypeError('Failed to fetch')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure))
+
+    await expect(apiFetch('/api/transactions', { method: 'POST' })).rejects.toBe(failure)
   })
 })
 

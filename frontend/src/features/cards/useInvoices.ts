@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { ApiError, isNotFound } from '../../api/client'
+import { ApiError, isNotFound, isUncertainWrite } from '../../api/client'
 import { fetchCardInvoices, fetchInvoice, fetchInvoices } from '../../api/invoices'
 
 // A purchase or a payment changes the card's available limit, its invoices and the purchases in them.
@@ -28,14 +28,14 @@ export function useInvoice(id: string) {
 }
 
 // A 404 means the invoice is gone and a 409 that its state is another one, so what is on screen
-// is outdated.
+// is outdated. After a write without a response it may be.
 export function useInvoiceMutation<TInput>(save: (input: TInput) => Promise<unknown>) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: save,
     onSuccess: () => refreshCardData(queryClient),
     onError: (error) =>
-      isNotFound(error) || (error instanceof ApiError && error.status === 409)
+      isNotFound(error) || (error instanceof ApiError && error.status === 409) || isUncertainWrite(error)
         ? refreshCardData(queryClient)
         : undefined,
   })

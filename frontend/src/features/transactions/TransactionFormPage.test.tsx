@@ -551,6 +551,21 @@ describe('a record that changed elsewhere', () => {
   })
 })
 
+describe('a save without a response', () => {
+  it('warns that it may have been saved, and marks the lists as outdated', async () => {
+    routes[SAVE] = networkFailure
+    const user = await openEdit()
+    queryClient.setQueryData(['transactions', '2026-12'], [rent])
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível confirmar se a alteração foi salva. Confira a lista antes de tentar de novo.',
+    )
+    expect(queryClient.getQueryState(['transactions', '2026-12'])?.isInvalidated).toBe(true)
+  })
+})
+
 describe('a reload that fails', () => {
   it('keeps the form and what was typed, says so, and lets the user try again', async () => {
     routes[SAVE] = staleVersion

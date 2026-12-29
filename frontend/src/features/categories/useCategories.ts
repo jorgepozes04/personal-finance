@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchCategories, type Category } from '../../api/categories'
-import { isStaleVersion } from '../../api/client'
+import { isStaleVersion, isUncertainWrite } from '../../api/client'
 
 export const CATEGORIES_KEY = ['categories']
 
@@ -19,8 +19,8 @@ export function useCategoryMutation<TInput>(save: (input: TInput) => Promise<unk
   return useMutation({
     mutationFn: save,
     onSuccess: refresh,
-    // Changed elsewhere, so what is on screen is outdated.
-    onError: (error) => (isStaleVersion(error) ? refresh() : undefined),
+    // Changed elsewhere, or maybe saved without a response, so what is on screen may be outdated.
+    onError: (error) => (isStaleVersion(error) || isUncertainWrite(error) ? refresh() : undefined),
   })
 }
 

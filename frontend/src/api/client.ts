@@ -19,6 +19,18 @@ export class ApiError extends Error {
   }
 }
 
+// The write was sent and no response came back, so it may or may not have been saved.
+export class UncertainWriteError extends Error {
+  constructor(cause: unknown) {
+    super('No response to a write request', { cause })
+    this.name = 'UncertainWriteError'
+  }
+}
+
+export function isUncertainWrite(error: unknown): boolean {
+  return error instanceof UncertainWriteError
+}
+
 export function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
 }
@@ -74,7 +86,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   headers.set('Accept', 'application/json')
 
   const method = (init.method ?? 'GET').toUpperCase()
-  if (!SAFE_METHODS.includes(method)) {
+  const writes = !SAFE_METHODS.includes(method)
+  if (writes) {
     const token = await ensureXsrfToken()
     if (token) headers.set(XSRF_HEADER, token)
   }
@@ -82,7 +95,16 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
 
-  const response = await fetch(path, { ...init, headers, signal })
+  let response: Response
+  try {
+    response = await fetch(path, { ...init, headers, signal })
+  } catch (error) {
+    // A network failure or the timeout. A request the caller cancelled is not one of them.
+    const unanswered =
+      error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')
+    if (writes && unanswered && !init.signal?.aborted) throw new UncertainWriteError(error)
+    throw error
+  }
   const parsed = await parseBody(response)
   const body = parsed.empty || !parsed.valid ? undefined : parsed.value
   if (!response.ok) throw toApiError(response.status, body)
