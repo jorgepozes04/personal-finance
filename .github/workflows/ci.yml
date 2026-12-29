@@ -59,20 +59,20 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: e2e/package-lock.json
-      # Throwaway credentials for a database that lives only during this job.
-      - run: printf 'POSTGRES_USER=ci\nPOSTGRES_PASSWORD=ci-password\n' > .env
-      - run: docker compose --profile app up -d --build --wait
       - run: npm ci
         working-directory: e2e
       - run: npm run unit
         working-directory: e2e
+      # Throwaway credentials for a database that lives only during this job.
+      - run: printf 'POSTGRES_USER=ci\nPOSTGRES_PASSWORD=ci-password\n' > .env
+      - run: docker compose --profile app up -d --build --wait
       - run: npx playwright install --with-deps chromium
         working-directory: e2e
       - run: npm test
         working-directory: e2e
-      - if: failure()
+      - if: failure() || cancelled()
         run: docker compose --profile app logs
-      - if: failure()
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
