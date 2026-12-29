@@ -8,6 +8,9 @@ spring:
     # No default: the credentials come from ../.env or the environment.
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
+    hikari:
+      # A statement waiting longer than this for a row lock fails, and the request answers 409.
+      connection-init-sql: "SET lock_timeout = '${app.database.lock-timeout}'"
   jpa:
     hibernate:
       ddl-auto: validate
@@ -29,5 +32,7 @@ server:
 
 app:
   time-zone: America/Sao_Paulo
+  database:
+    lock-timeout: 10s
   # When true, the demo account demo@example.com is created at startup, unless it exists.
   demo-data: ${DEMO_DATA:false}

@@ -27,6 +27,7 @@ import com.personalfinance.category.model.Category;
 import com.personalfinance.category.model.CategoryType;
 import com.personalfinance.category.service.CategoryService;
 import com.personalfinance.shared.database.Constraints;
+import com.personalfinance.shared.exception.ConcurrentChangeException;
 import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
@@ -165,8 +166,7 @@ public class PurchaseService {
                 return new LockedPlan(plan, invoicesByMonth);
             }
             if (shift == MAX_SHIFTS) {
-                throw new IllegalStateException("Invoices of card " + card.getId() + " close too early for a purchase"
-                        + " on " + purchasedOn);
+                throw new ConcurrentChangeException();
             }
             plan = InstallmentPlan.oneMonthLater(plan, card.getClosingDay(), card.getDueDay());
         }
