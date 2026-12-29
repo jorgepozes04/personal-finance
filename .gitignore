@@ -11,6 +11,10 @@ coverage/
 .claude/settings.local.json
 .superpowers/
 
+# Database backups
+*.dump
+*.sql.gz
+
 # Logs, IDEs and operating systems
 *.log
 .idea/

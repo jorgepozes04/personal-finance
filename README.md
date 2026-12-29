@@ -93,6 +93,53 @@ Abra http://localhost:5173. Você verá a tela de login, com o aviso "Servidor o
 
 No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o `npm`, use `npm.cmd`.
 
+### Sessão e acesso pela rede
+
+A sessão expira: depois de 2h sem uso ou 12h após o login, mesmo em uso, é preciso entrar de novo. Para mudar os prazos, defina `SESSION_IDLE_TIMEOUT` e `SESSION_MAX_AGE` no `.env`. Escreva sempre a unidade (`2h`, `12h`): um número sozinho vale segundos no primeiro e milissegundos no segundo.
+
+Se publicar a aplicação atrás de um *proxy* reverso, defina também `REAL_IP_FROM` com o endereço dele; sem isso, os limites por endereço valem para todos os visitantes juntos. Leia antes os cuidados e os demais limites na [decisão 10](docs/adr/0010-public-exposure-protections.md).
+
+## Backup e restauração
+
+Os dados ficam em um volume do Docker. **`docker compose down -v` apaga esse volume, e com ele todos os dados.** Faça backup com regularidade e sempre antes de trocar a versão principal (*major*) do PostgreSQL: a versão nova não abre o banco da antiga, então é preciso fazer o backup, recriar o volume e restaurar.
+
+Com o banco no ar, gere o backup, trocando `<usuário>` e `<banco>` pelos valores de `POSTGRES_USER` e `POSTGRES_DB` do `.env`:
+
+```bash
+docker compose exec -T postgres pg_dump -Fc -U <usuário> <banco> > backup.dump
+```
+
+Para restaurar, pare antes a API (`docker compose --profile app stop api`, ou `Ctrl+C` se ela roda pelo `mvnw`). O comando substitui o conteúdo do banco pelo do arquivo; se falhar, nada muda:
+
+```bash
+docker compose exec -T postgres pg_restore -U <usuário> -d <banco> --clean --if-exists --single-transaction < backup.dump
+```
+
+Depois, inicie a API de novo.
+
+No PowerShell, não existe `<`, e no Windows PowerShell o `>` corrompe o arquivo. Gere o arquivo dentro do contêiner e copie:
+
+```powershell
+docker compose exec -T postgres pg_dump -Fc -U <usuário> -f /tmp/backup.dump <banco>
+docker compose cp postgres:/tmp/backup.dump backup.dump
+```
+
+E, para restaurar, faça o caminho inverso:
+
+```powershell
+docker compose cp backup.dump postgres:/tmp/backup.dump
+docker compose exec -T postgres pg_restore -U <usuário> -d <banco> --clean --if-exists --single-transaction /tmp/backup.dump
+```
+
+Se o banco já passou por migrações mais novas que o backup, a restauração pode falhar. Nesse caso, recrie-o vazio antes de restaurar:
+
+```bash
+docker compose exec postgres dropdb -U <usuário> <banco>
+docker compose exec postgres createdb -U <usuário> <banco>
+```
+
+O arquivo contém os seus dados financeiros: guarde-o fora do repositório, em lugar seguro.
+
 ## O que já funciona
 
 - **Categorias** (`/categorias`): toda conta nova começa com nove categorias, de entrada e de saída. Você cria categorias, edita nome e cor, arquiva e restaura. Elas nunca são excluídas, para que os lançamentos antigos mantenham a sua. O tipo não muda depois de criada, e o nome é único por tipo, mesmo entre as arquivadas.
@@ -210,7 +257,7 @@ O detalhamento está no [design do projeto](docs/superpowers/specs/2026-12-17-pe
 Ficaram para depois da versão 1.0:
 
 - contas e saldo bancário, orçamentos e metas, importação OFX/CSV;
-- recuperação de senha por e-mail, obrigatória antes de abrir o cadastro na nuvem;
+- recuperação de senha por e-mail e verificação de e-mail, obrigatórias antes de abrir o cadastro na nuvem;
 - estornos e pagamento parcial de fatura;
 - assinaturas automáticas no cartão (por enquanto, lança-se uma compra por mês);
 - deploy na nuvem.
