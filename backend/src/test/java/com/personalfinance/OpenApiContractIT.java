@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Import;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The committed {@code openapi.json} is the contract the frontend types are generated from.
@@ -36,7 +37,10 @@ class OpenApiContractIT {
 
     @Test
     void matchesCommittedContract() throws IOException {
-        var generated = JSON.readTree(fetchDocument());
+        var generated = (ObjectNode) JSON.readTree(fetchDocument());
+        // The server URL comes from the request (here a random port), so it is not part of the contract.
+        // springdoc adds it per request, after the customizers, so it is removed here.
+        generated.remove("servers");
 
         if (Boolean.getBoolean("openapi.update")) {
             var text = JSON.writeValueAsString(generated).replace("\r\n", "\n") + "\n";
