@@ -23,6 +23,7 @@ const rent: RecurringRule = {
   startsOn: '2026-12-21',
   endsOn: null,
   category: housing,
+  version: 0,
 }
 const pay: RecurringRule = {
   id: 'r2',
@@ -32,6 +33,7 @@ const pay: RecurringRule = {
   startsOn: '2026-12-21',
   endsOn: '2027-06-30',
   category: salary,
+  version: 0,
 }
 
 const LIST = 'GET /api/recurring-rules'

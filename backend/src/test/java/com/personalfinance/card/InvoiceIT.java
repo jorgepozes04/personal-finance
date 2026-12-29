@@ -5,6 +5,7 @@ import static com.personalfinance.card.CardTestSupport.assertDetail;
 import static com.personalfinance.card.CardTestSupport.assertError;
 import static com.personalfinance.card.CardTestSupport.buy;
 import static com.personalfinance.card.CardTestSupport.card;
+import static com.personalfinance.card.CardTestSupport.editPurchase;
 import static com.personalfinance.card.CardTestSupport.payment;
 import static com.personalfinance.card.CardTestSupport.purchase;
 import static com.personalfinance.card.CardTestSupport.read;
@@ -287,7 +288,8 @@ class InvoiceIT {
         assertThat(read(client.get(tvPath)).get("locked").asBoolean()).isTrue();
         assertThat(read(client.get("/api/purchases/" + later.get("id").asString())).get("locked").asBoolean())
                 .isFalse();
-        assertDetail(client.putJson(tvPath, purchase(card, "TV nova", "300", 2, "2026-12-17", food)), 409, LOCKED);
+        assertDetail(client.putJson(tvPath, editPurchase(card, "TV nova", "300", 2, "2026-12-17", food, 0)), 409,
+                LOCKED);
         assertDetail(client.delete(tvPath), 409, LOCKED);
         var unchanged = read(client.get(tvPath));
         assertThat(unchanged.get("description").asString()).isEqualTo("TV");
@@ -296,7 +298,7 @@ class InvoiceIT {
         assertThat(client.delete("/api/invoices/" + january + "/payment").statusCode()).isEqualTo(200);
 
         assertThat(read(client.get(tvPath)).get("locked").asBoolean()).isFalse();
-        var edited = client.putJson(tvPath, purchase(card, "TV nova", "300", 2, "2026-12-17", food));
+        var edited = client.putJson(tvPath, editPurchase(card, "TV nova", "300", 2, "2026-12-17", food, 0));
         assertThat(edited.statusCode()).as(edited.body()).isEqualTo(200);
         assertThat(read(edited).get("locked").asBoolean()).isFalse();
         assertThat(client.delete(tvPath).statusCode()).isEqualTo(204);
@@ -318,7 +320,7 @@ class InvoiceIT {
         assertDetail(client.postJson("/api/purchases", purchase(card, "Atrasada", "300", 3, "2026-12-20", food)),
                 409, LANDS_IN_PAID);
         var laterPath = "/api/purchases/" + later.get("id").asString();
-        assertDetail(client.putJson(laterPath, purchase(card, "Depois", "50", 1, "2026-12-20", food)), 409,
+        assertDetail(client.putJson(laterPath, editPurchase(card, "Depois", "50", 1, "2026-12-20", food, 0)), 409,
                 LANDS_IN_PAID);
 
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM card_purchases WHERE user_id = ?",
@@ -392,7 +394,7 @@ class InvoiceIT {
         clock.set(LocalDateTime.of(2026, 12, 30, 12, 0));
 
         var edited = client.putJson("/api/purchases/" + moved.get("id").asString(),
-                purchase(card, "Movida", "30", 1, "2026-12-29", food));
+                editPurchase(card, "Movida", "30", 1, "2026-12-29", food, 0));
 
         assertThat(edited.statusCode()).as(edited.body()).isEqualTo(200);
         assertThat(read(edited).get("installments").get(0).get("dueMonth").asString()).isEqualTo("2027-02");

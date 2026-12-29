@@ -68,7 +68,7 @@ public class CardPurchase {
     @Column(name = "purchased_on", nullable = false)
     private LocalDate purchasedOn;
 
-    /** The version of the values a person edits. */
+    /** Grows when a value a person edits changes, so an edit made from an older version can be refused. */
     @Column(nullable = false)
     private long version;
 
@@ -87,11 +87,25 @@ public class CardPurchase {
     public CardPurchase(UUID userId, UUID cardId, Category category, String description, BigDecimal amount,
             int installmentCount, LocalDate purchasedOn) {
         this.userId = userId;
-        update(cardId, category, description, amount, installmentCount, purchasedOn);
+        assign(cardId, category, description, amount, installmentCount, purchasedOn);
     }
 
-    /** Changes the values only; the caller replaces the installments. */
+    /**
+     * Changes the values only; the caller replaces the installments. Increments the version when any value changes,
+     * the card and the category included.
+     */
     public void update(UUID cardId, Category category, String description, BigDecimal amount, int installmentCount,
+            LocalDate purchasedOn) {
+        var changed = !this.cardId.equals(cardId) || !this.category.getId().equals(category.getId())
+                || !this.description.equals(description) || this.amount.compareTo(amount) != 0
+                || this.installmentCount != installmentCount || !this.purchasedOn.equals(purchasedOn);
+        assign(cardId, category, description, amount, installmentCount, purchasedOn);
+        if (changed) {
+            version++;
+        }
+    }
+
+    private void assign(UUID cardId, Category category, String description, BigDecimal amount, int installmentCount,
             LocalDate purchasedOn) {
         if (category.getType() != CategoryType.EXPENSE) {
             throw new IllegalArgumentException("A purchase needs an expense category");

@@ -72,8 +72,13 @@ function RecurringRuleForm({ rule }: { rule?: RecurringRule }) {
   const [dueDate, setDueDate] = useState(rule ? nextDateWithDay(currentMonth(), rule.dayOfMonth) : '')
   const [startsOn, setStartsOn] = useState(rule?.startsOn ?? today())
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
+  // The version the form opened: a background refresh changes the prop but not the fields, so the save must not
+  // claim the newer version.
+  const [loadedVersion] = useState(rule?.version)
   const save = useRecurringRuleMutation((input: RecurringRuleInput) =>
-    rule ? updateRecurringRule(rule.id, input) : createRecurringRule(input),
+    rule && loadedVersion !== undefined
+      ? updateRecurringRule(rule.id, { ...input, version: loadedVersion })
+      : createRecurringRule(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)
   // After the one above, so that a refused field takes the focus from the button.

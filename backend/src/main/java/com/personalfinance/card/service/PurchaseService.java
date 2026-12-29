@@ -1,5 +1,6 @@
 package com.personalfinance.card.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.personalfinance.card.dto.PurchaseRequest;
+import com.personalfinance.card.dto.UpdatePurchaseRequest;
 import com.personalfinance.card.model.CardPurchase;
 import com.personalfinance.card.model.CreditCard;
 import com.personalfinance.card.model.InstallmentPlan;
@@ -31,6 +33,7 @@ import com.personalfinance.shared.exception.ConcurrentChangeException;
 import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
+import com.personalfinance.shared.exception.StaleVersionException;
 import com.personalfinance.shared.validation.FieldMessages;
 
 /**
@@ -75,7 +78,9 @@ public class PurchaseService {
         var card = cards.requireUsable(userId, request.cardId(), null);
         var category = requireExpenseCategory(userId, request.categoryId(), null);
         try {
-            var locked = lockPlan(userId, card, plan(request, card), request.purchasedOn(), List.of());
+            var locked = lockPlan(userId, card,
+                    plan(request.amount(), request.installmentCount(), request.purchasedOn(), card),
+                    request.purchasedOn(), List.of());
             refuseIfAnyPaid(locked.invoicesByMonth().values());
             var purchase = new CardPurchase(userId, card.getId(), category, request.description(), request.amount(),
                     request.installmentCount(), request.purchasedOn());
@@ -86,15 +91,21 @@ public class PurchaseService {
         }
     }
 
-    /** Replaces the installments. The invoices the purchase leaves are removed when left empty. */
+    /**
+     * Replaces the installments. The invoices the purchase leaves are removed when left empty. An edit from an older
+     * version of the purchase changes nothing.
+     */
     @Transactional
-    public CardPurchase update(UUID userId, UUID id, PurchaseRequest request) {
+    public CardPurchase update(UUID userId, UUID id, UpdatePurchaseRequest request) {
         var purchase = findForUpdate(userId, id);
+        StaleVersionException.check(purchase.getVersion(), request.version());
         var card = cards.requireUsable(userId, request.cardId(), cards.get(userId, purchase.getCardId()));
         var category = requireExpenseCategory(userId, request.categoryId(), purchase.getCategory());
         var oldInvoiceIds = purchases.findInvoiceIds(userId, id);
         try {
-            var locked = lockPlan(userId, card, plan(request, card), request.purchasedOn(), oldInvoiceIds);
+            var locked = lockPlan(userId, card,
+                    plan(request.amount(), request.installmentCount(), request.purchasedOn(), card),
+                    request.purchasedOn(), oldInvoiceIds);
             requireUnlocked(userId, oldInvoiceIds);
             refuseIfAnyPaid(locked.invoicesByMonth().values());
 
@@ -140,15 +151,15 @@ public class PurchaseService {
         return category;
     }
 
-    private List<PlannedInstallment> plan(PurchaseRequest request, CreditCard card) {
-        if (!InstallmentPlan.hasAtLeastOneCentEach(request.amount(), request.installmentCount())) {
+    private List<PlannedInstallment> plan(BigDecimal amount, int installmentCount, LocalDate purchasedOn,
+            CreditCard card) {
+        if (!InstallmentPlan.hasAtLeastOneCentEach(amount, installmentCount)) {
             throw new InvalidFieldException("installmentCount", PurchaseMessages.MINIMUM_INSTALLMENT);
         }
-        if (request.purchasedOn().isAfter(LocalDate.now(clock))) {
+        if (purchasedOn.isAfter(LocalDate.now(clock))) {
             throw new InvalidFieldException("purchasedOn", FieldMessages.FUTURE);
         }
-        return InstallmentPlan.of(request.amount(), request.installmentCount(), request.purchasedOn(),
-                card.getClosingDay(), card.getDueDay());
+        return InstallmentPlan.of(amount, installmentCount, purchasedOn, card.getClosingDay(), card.getDueDay());
     }
 
     /**

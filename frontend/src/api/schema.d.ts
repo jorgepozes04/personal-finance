@@ -525,6 +525,8 @@ export interface components {
             locked: boolean;
             /** Format: date */
             purchasedOn: string;
+            /** Format: int64 */
+            version: number;
         };
         RecurringRuleRequest: {
             amount: string;
@@ -550,6 +552,8 @@ export interface components {
             id: string;
             /** Format: date */
             startsOn: string;
+            /** Format: int64 */
+            version: number;
         };
         RegisterRequest: {
             /** Format: email */
@@ -603,6 +607,34 @@ export interface components {
             archived: boolean;
             color: string;
             name: string;
+            /** Format: int64 */
+            version: number;
+        };
+        UpdatePurchaseRequest: {
+            amount: string;
+            /** Format: uuid */
+            cardId: string;
+            /** Format: uuid */
+            categoryId: string;
+            description: string;
+            /** Format: int32 */
+            installmentCount: number;
+            /** Format: date */
+            purchasedOn: string;
+            /** Format: int64 */
+            version: number;
+        };
+        UpdateRecurringRuleRequest: {
+            amount: string;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: int32 */
+            dayOfMonth: number;
+            description: string;
+            /** Format: date */
+            endsOn?: string;
+            /** Format: date */
+            startsOn: string;
             /** Format: int64 */
             version: number;
         };
@@ -1114,7 +1146,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PurchaseRequest"];
+                "application/json": components["schemas"]["UpdatePurchaseRequest"];
             };
         };
         responses: {
@@ -1226,7 +1258,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecurringRuleRequest"];
+                "application/json": components["schemas"]["UpdateRecurringRuleRequest"];
             };
         };
         responses: {

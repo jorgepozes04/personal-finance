@@ -20,7 +20,7 @@ import com.personalfinance.shared.validation.FieldMessages;
 import com.personalfinance.shared.validation.NoControlCharacters;
 import com.personalfinance.shared.validation.SupportedDate;
 
-/** Without {@code endsOn} the rule has no end. */
+/** For creating; without {@code endsOn} the rule has no end. Editing uses {@link UpdateRecurringRuleRequest}. */
 public record RecurringRuleRequest(
         @NotBlank(message = "Informe uma descrição.")
         @Size(max = 120, message = "A descrição deve ter no máximo 120 caracteres.")

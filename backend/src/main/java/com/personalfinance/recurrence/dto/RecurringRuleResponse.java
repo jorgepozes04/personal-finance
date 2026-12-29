@@ -16,10 +16,11 @@ public record RecurringRuleResponse(
         int dayOfMonth,
         LocalDate startsOn,
         LocalDate endsOn,
-        CategoryResponse category) {
+        CategoryResponse category,
+        long version) {
 
     public static RecurringRuleResponse from(RecurringRule rule) {
         return new RecurringRuleResponse(rule.getId(), rule.getDescription(), rule.getAmount(), rule.getDayOfMonth(),
-                rule.getStartsOn(), rule.getEndsOn(), CategoryResponse.from(rule.getCategory()));
+                rule.getStartsOn(), rule.getEndsOn(), CategoryResponse.from(rule.getCategory()), rule.getVersion());
     }
 }

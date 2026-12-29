@@ -38,6 +38,13 @@ final class CardTestSupport {
                 "installmentCount", installmentCount, "purchasedOn", purchasedOn, "categoryId", categoryId));
     }
 
+    /** The body of an edit made from the given version of the purchase. */
+    static String editPurchase(String cardId, String description, String amount, int installmentCount,
+            String purchasedOn, String categoryId, long version) {
+        return purchase(cardId, description, amount, installmentCount, purchasedOn, categoryId)
+                .replaceFirst("}$", ",\"version\":" + version + "}");
+    }
+
     /** Creates the purchase and answers its JSON. */
     static JsonNode buy(ApiClient client, String cardId, String description, String amount, int installmentCount,
             String purchasedOn, String categoryId) {

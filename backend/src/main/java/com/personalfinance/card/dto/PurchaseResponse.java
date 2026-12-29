@@ -22,7 +22,8 @@ public record PurchaseResponse(
         LocalDate purchasedOn,
         CategoryResponse category,
         boolean locked,
-        List<PurchaseInstallmentResponse> installments) {
+        List<PurchaseInstallmentResponse> installments,
+        long version) {
 
     /** {@code dueMonth} is {@code yyyy-MM}, the month of the expense. */
     public record PurchaseInstallmentResponse(
@@ -43,6 +44,6 @@ public record PurchaseResponse(
                 purchase.getAmount(), purchase.getInstallmentCount(), purchase.getPurchasedOn(),
                 CategoryResponse.from(purchase.getCategory()),
                 installments.stream().anyMatch(i -> i.getInvoice().isPaid()),
-                installments.stream().map(PurchaseInstallmentResponse::from).toList());
+                installments.stream().map(PurchaseInstallmentResponse::from).toList(), purchase.getVersion());
     }
 }

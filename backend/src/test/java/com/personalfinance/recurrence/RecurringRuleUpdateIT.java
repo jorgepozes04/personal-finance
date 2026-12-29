@@ -1,7 +1,7 @@
 package com.personalfinance.recurrence;
 
 import static com.personalfinance.recurrence.RecurrenceTestSupport.RULES;
-import static com.personalfinance.recurrence.RecurrenceTestSupport.body;
+import static com.personalfinance.recurrence.RecurrenceTestSupport.edit;
 import static com.personalfinance.transaction.TransactionTestSupport.categoryId;
 import static com.personalfinance.transaction.TransactionTestSupport.read;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,7 +63,7 @@ class RecurringRuleUpdateIT {
         var before = occurrences();
         var marchId = occurrenceId("2027-03");
 
-        var response = put(body(" Aluguel novo ", "1234.5", 12, categoryId(client, "Lazer"), "2026-12-01", null));
+        var response = put(" Aluguel novo ", "1234.5", 12, categoryId(client, "Lazer"), "2026-12-01", null);
 
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         var rule = read(response);
@@ -93,7 +93,7 @@ class RecurringRuleUpdateIT {
         adjust("2027-04");
         var before = occurrences();
 
-        var response = put(body("Aluguel novo", "20", 12, categoryId(client, "Lazer"), "2026-12-01", null));
+        var response = put("Aluguel novo", "20", 12, categoryId(client, "Lazer"), "2026-12-01", null);
 
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(before).containsEntry("2027-02", "Aluguel|10.00|2027-02-10|Moradia|EXPENSE|SETTLED|2027-02-09|f")
@@ -108,7 +108,7 @@ class RecurringRuleUpdateIT {
 
     @Test
     void day31BecomesTheLastDayOfShortMonths() throws Exception {
-        put(body("Aluguel", "10", 31, housing, "2026-12-01", null));
+        put("Aluguel", "10", 31, housing, "2026-12-01", null);
 
         assertThat(occurrences()).hasSize(14)
                 .containsEntry("2027-01", "Aluguel|10.00|2027-01-10|Moradia|EXPENSE|PENDING|f")
@@ -121,12 +121,12 @@ class RecurringRuleUpdateIT {
         adjust("2027-08");
         var adjusted = occurrences().get("2027-08");
 
-        put(body("Aluguel", "10", 10, housing, "2026-12-01", "2027-06-30"));
+        put("Aluguel", "10", 10, housing, "2026-12-01", "2027-06-30");
 
         assertThat(occurrences()).containsOnlyKeys("2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05",
                 "2027-06", "2027-08").containsEntry("2027-08", adjusted);
 
-        var response = put(body("Aluguel", "10", 10, housing, "2026-12-01", null));
+        var response = put("Aluguel", "10", 10, housing, "2026-12-01", null);
 
         assertThat(read(response).get("endsOn").isNull()).isTrue();
         assertThat(occurrences()).containsOnlyKeys("2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05",
@@ -137,7 +137,7 @@ class RecurringRuleUpdateIT {
 
     @Test
     void aLaterStartRemovesTheOccurrencesBeforeItFromTheCurrentMonthOn() throws Exception {
-        put(body("Aluguel", "10", 10, housing, "2027-04-01", null));
+        put("Aluguel", "10", 10, housing, "2027-04-01", null);
 
         assertThat(occurrences()).containsOnlyKeys("2026-12", "2027-01", "2027-04", "2027-05", "2027-06", "2027-07",
                 "2027-08", "2027-09", "2027-10", "2027-11", "2027-12", "2028-01");
@@ -145,7 +145,7 @@ class RecurringRuleUpdateIT {
 
     @Test
     void aCategoryOfTheOtherTypeChangesTheTypeOfTheUpdatedOccurrences() throws Exception {
-        var response = put(body("Aluguel", "10", 10, categoryId(client, "Salário"), "2026-12-01", null));
+        var response = put("Aluguel", "10", 10, categoryId(client, "Salário"), "2026-12-01", null);
 
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(occurrences()).hasSize(14)
@@ -160,8 +160,8 @@ class RecurringRuleUpdateIT {
         archive("Moradia", housing);
         archive("Lazer", leisure);
 
-        var kept = put(body("Aluguel", "20", 10, housing, "2026-12-01", null));
-        var switched = put(body("Aluguel", "30", 10, leisure, "2026-12-01", null));
+        var kept = put("Aluguel", "20", 10, housing, "2026-12-01", null);
+        var switched = put("Aluguel", "30", 10, leisure, "2026-12-01", null);
 
         assertThat(kept.statusCode()).as(kept.body()).isEqualTo(200);
         assertRefused(switched, "categoryId", "Esta categoria está arquivada.");
@@ -174,13 +174,13 @@ class RecurringRuleUpdateIT {
         var rule = read(client.get(RULES + "/" + ruleId));
         var before = occurrences();
 
-        assertRefused(put(body("Novo", "0", 12, housing, "2026-12-01", null)), "amount",
+        assertRefused(put("Novo", "0", 12, housing, "2026-12-01", null), "amount",
                 "Informe um valor entre 0,01 e 9.999.999.999,99.");
-        assertRefused(put(body("Novo", "20", 12, UUID.randomUUID().toString(), "2026-12-01", null)), "categoryId",
+        assertRefused(put("Novo", "20", 12, UUID.randomUUID().toString(), "2026-12-01", null), "categoryId",
                 "Escolha uma categoria.");
-        assertRefused(put(body("Novo", "20", 12, housing, "2027-03-01", "2027-02-28")), "endsOn",
+        assertRefused(put("Novo", "20", 12, housing, "2027-03-01", "2027-02-28"), "endsOn",
                 "O fim não pode ser antes do início.");
-        assertRefused(put(body("Novo", "20", 12, housing, "2027-03-13", "2027-04-11")), "endsOn",
+        assertRefused(put("Novo", "20", 12, housing, "2027-03-13", "2027-04-11"), "endsOn",
                 "Nenhum vencimento cai entre o início e o fim.");
 
         assertThat(read(client.get(RULES + "/" + ruleId))).isEqualTo(rule);
@@ -218,7 +218,7 @@ class RecurringRuleUpdateIT {
         var before = occurrences();
 
         assertNotFound(bia.putJson(RULES + "/" + ruleId,
-                body("Da Bia", "20", 12, categoryId(bia, "Moradia"), "2026-12-01", null)));
+                edit("Da Bia", "20", 12, categoryId(bia, "Moradia"), "2026-12-01", null, 0)));
         assertNotFound(bia.delete(RULES + "/" + ruleId));
 
         assertThat(read(client.get(RULES + "/" + ruleId))).isEqualTo(rule);
@@ -245,7 +245,7 @@ class RecurringRuleUpdateIT {
     void reactivatingFromTheCurrentMonthOnAppliesTheCurrentRule() throws Exception {
         skip("2027-02");
         skip("2027-04");
-        put(body("Aluguel novo", "1800", 20, categoryId(client, "Salário"), "2026-12-01", null));
+        put("Aluguel novo", "1800", 20, categoryId(client, "Salário"), "2026-12-01", null);
 
         var february = reactivate("2027-02");
         var april = reactivate("2027-04");
@@ -260,7 +260,7 @@ class RecurringRuleUpdateIT {
                 .containsEntry("2027-02", "Aluguel novo|1800.00|2027-02-20|Salário|INCOME|PENDING|f")
                 .containsEntry("2027-04", "Aluguel novo|1800.00|2027-04-20|Salário|INCOME|PENDING|f");
 
-        put(body("Aluguel", "1900", 20, housing, "2026-12-01", null));
+        put("Aluguel", "1900", 20, housing, "2026-12-01", null);
 
         assertThat(occurrences())
                 .containsEntry("2027-04", "Aluguel|1900.00|2027-04-20|Moradia|EXPENSE|PENDING|f");
@@ -270,7 +270,7 @@ class RecurringRuleUpdateIT {
     void aMonthReactivatedOutsideTheRuleKeepsItsValuesAndSurvivesTheNextEdit() throws Exception {
         skip("2027-02");
         skip("2027-08");
-        put(body("Aluguel novo", "20", 12, housing, "2027-03-01", "2027-06-30"));
+        put("Aluguel novo", "20", 12, housing, "2027-03-01", "2027-06-30");
 
         reactivate("2027-02");
         reactivate("2027-08");
@@ -279,7 +279,7 @@ class RecurringRuleUpdateIT {
         var august = "Aluguel|10.00|2027-08-10|Moradia|EXPENSE|PENDING|t";
         assertThat(occurrences()).containsEntry("2027-02", february).containsEntry("2027-08", august);
 
-        put(body("Aluguel novo", "30", 12, housing, "2027-03-01", "2027-06-30"));
+        put("Aluguel novo", "30", 12, housing, "2027-03-01", "2027-06-30");
 
         assertThat(occurrences()).containsEntry("2027-02", february).containsEntry("2027-08", august)
                 .containsEntry("2027-03", "Aluguel novo|30.00|2027-03-12|Moradia|EXPENSE|PENDING|f");
@@ -290,7 +290,7 @@ class RecurringRuleUpdateIT {
         skip("2027-01");
         adjust("2027-04");
         skip("2027-04");
-        put(body("Aluguel novo", "20", 12, housing, "2026-12-01", null));
+        put("Aluguel novo", "20", 12, housing, "2026-12-01", null);
 
         reactivate("2027-01");
         reactivate("2027-04");
@@ -303,7 +303,7 @@ class RecurringRuleUpdateIT {
     void neitherReactivatingAMonthThatIsNotSkippedNorUndoingAPaymentAppliesTheRule() throws Exception {
         settle("2027-02");
         adjust("2027-03");
-        put(body("Aluguel novo", "20", 12, housing, "2026-12-01", null));
+        put("Aluguel novo", "20", 12, housing, "2026-12-01", null);
         var before = occurrences();
 
         reactivate("2027-02");
@@ -321,7 +321,7 @@ class RecurringRuleUpdateIT {
     @Test
     void anotherUserCannotReactivateAMonth() throws Exception {
         skip("2027-04");
-        put(body("Aluguel novo", "20", 12, housing, "2026-12-01", null));
+        put("Aluguel novo", "20", 12, housing, "2026-12-01", null);
         var before = occurrences();
 
         var response = ApiClient.loggedIn(port).delete("/api/transactions/" + occurrenceId("2027-04") + "/skip");
@@ -332,8 +332,11 @@ class RecurringRuleUpdateIT {
                 .containsEntry("2027-04", "Aluguel|10.00|2027-04-10|Moradia|EXPENSE|SKIPPED|f");
     }
 
-    private HttpResponse<String> put(String body) {
-        return client.putJson(RULES + "/" + ruleId, body);
+    /** Edits from the current version: an earlier edit in the test may have changed it. */
+    private HttpResponse<String> put(String description, String amount, int dayOfMonth, String categoryId,
+            String startsOn, String endsOn) {
+        return client.putJson(RULES + "/" + ruleId, edit(description, amount, dayOfMonth, categoryId, startsOn, endsOn,
+                RecurrenceTestSupport.version(client, ruleId)));
     }
 
     private void settle(String month) {

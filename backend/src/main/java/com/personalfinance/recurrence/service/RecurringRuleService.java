@@ -11,11 +11,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.personalfinance.category.service.CategoryService;
 import com.personalfinance.recurrence.dto.RecurringRuleRequest;
+import com.personalfinance.recurrence.dto.UpdateRecurringRuleRequest;
 import com.personalfinance.recurrence.model.RecurringRule;
 import com.personalfinance.recurrence.repository.RecurringRuleRepository;
 import com.personalfinance.recurrence.validation.RecurringRuleMessages;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
+import com.personalfinance.shared.exception.StaleVersionException;
 
 @Service
 public class RecurringRuleService {
@@ -61,10 +63,14 @@ public class RecurringRuleService {
         return rule;
     }
 
-    /** Locks the rule first, then its occurrences. All of them change together or not at all. */
+    /**
+     * Locks the rule first, then its occurrences. All of them change together or not at all. An edit from an older
+     * version of the rule changes nothing.
+     */
     @Transactional
-    public RecurringRule update(UUID userId, UUID id, RecurringRuleRequest request) {
+    public RecurringRule update(UUID userId, UUID id, UpdateRecurringRuleRequest request) {
         var rule = findForUpdate(userId, id);
+        StaleVersionException.check(rule.getVersion(), request.version());
         var category = categories.requireUsable(userId, request.categoryId(), rule.getCategory());
         rule.update(category, request.description(), request.amount(), request.dayOfMonth(), request.startsOn(),
                 request.endsOn());

@@ -27,6 +27,7 @@ const rent: RecurringRule = {
   startsOn: '2026-01-10',
   endsOn: '2027-06-30',
   category: housing,
+  version: 2,
 }
 
 const CATEGORIES = 'GET /api/categories'
@@ -337,8 +338,36 @@ describe('editing a recurring rule', () => {
 
     await waitFor(() => expect(location()).toBe('/fixos'))
     expect(bodiesOf(SAVE)).toEqual([
-      { description: 'Aluguel', amount: '1500.00', dayOfMonth: 10, categoryId: 'c2', startsOn: '2026-01-10' },
+      {
+        description: 'Aluguel',
+        amount: '1500.00',
+        dayOfMonth: 10,
+        categoryId: 'c2',
+        startsOn: '2026-01-10',
+        version: 2,
+      },
     ])
+  })
+
+  it('sends the version it loaded even after a background refresh brings a newer one', async () => {
+    routes[SAVE] = () => Response.json(rent)
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00', version: 3 })
+
+    await queryClient.refetchQueries({ queryKey: ['recurring-rule', 'r1'] })
+    await waitFor(() => expect(queryClient.getQueryData<RecurringRule>(['recurring-rule', 'r1'])?.version).toBe(3))
+    await save(user)
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toEqual({
+      description: 'Aluguel',
+      amount: '1500.00',
+      dayOfMonth: 5,
+      categoryId: 'c2',
+      startsOn: '2026-01-10',
+      endsOn: '2027-06-30',
+      version: 2,
+    })
   })
 
   it('refreshes rules and transactions after saving', async () => {

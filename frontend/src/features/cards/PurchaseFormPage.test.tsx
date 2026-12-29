@@ -46,6 +46,7 @@ const tv: Purchase = {
     { number: 2, amount: '100.00', invoiceId: 'i2', dueMonth: '2027-02' },
     { number: 3, amount: '100.00', invoiceId: 'i3', dueMonth: '2027-03' },
   ],
+  version: 1,
 }
 
 const CARDS = 'GET /api/cards'
@@ -388,8 +389,30 @@ describe('editing a purchase', () => {
         installmentCount: 2,
         purchasedOn: '2026-12-10',
         categoryId: 'c3',
+        version: 1,
       },
     ])
+  })
+
+  it('sends the version it loaded even after a background refresh brings a newer one', async () => {
+    routes[SAVE] = () => Response.json(tv)
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...tv, description: 'TV nova', version: 2 })
+
+    await queryClient.refetchQueries({ queryKey: ['purchase', 'p1'] })
+    await waitFor(() => expect(queryClient.getQueryData<Purchase>(['purchase', 'p1'])?.version).toBe(2))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toEqual({
+      cardId: 'k1',
+      description: 'TV',
+      amount: '300.00',
+      installmentCount: 3,
+      purchasedOn: '2026-12-10',
+      categoryId: 'c3',
+      version: 1,
+    })
   })
 
   it('deletes and returns to the card page', async () => {

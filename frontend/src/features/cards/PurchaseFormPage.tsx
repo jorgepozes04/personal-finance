@@ -60,8 +60,13 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
   const [amount, setAmount] = useState<string | null>(purchase?.amount ?? null)
   const [purchasedOn, setPurchasedOn] = useState(purchase?.purchasedOn ?? today())
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
+  // The version the form opened: a background refresh changes the prop but not the fields, so the save must not
+  // claim the newer version.
+  const [loadedVersion] = useState(purchase?.version)
   const save = usePurchaseMutation((input: PurchaseInput) =>
-    purchase ? updatePurchase(purchase.id, input) : createPurchase(input),
+    purchase && loadedVersion !== undefined
+      ? updatePurchase(purchase.id, { ...input, version: loadedVersion })
+      : createPurchase(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)
   // After the one above, so that a refused field takes the focus from the button.
