@@ -67,12 +67,15 @@ public class CardService {
         return cards.findByIdAndUserId(id, userId).orElseThrow(() -> new NotFoundException(CardMessages.NOT_FOUND));
     }
 
+    @Transactional
     public CreditCard create(UUID userId, CardRequest request) {
         return save(new CreditCard(userId, request.name(), request.limit(), request.closingDay(), request.dueDay()));
     }
 
+    @Transactional
     public CreditCard update(UUID userId, UUID id, UpdateCardRequest request) {
-        var card = get(userId, id);
+        var card = cards.findForUpdateByIdAndUserId(id, userId)
+                .orElseThrow(() -> new NotFoundException(CardMessages.NOT_FOUND));
         card.update(request.name(), request.limit(), request.closingDay(), request.dueDay(), request.archived());
         return save(card);
     }

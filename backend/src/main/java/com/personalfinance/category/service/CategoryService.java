@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.personalfinance.category.dto.CreateCategoryRequest;
 import com.personalfinance.category.dto.UpdateCategoryRequest;
@@ -41,12 +42,15 @@ public class CategoryService {
                 .toList();
     }
 
+    @Transactional
     public Category create(UUID userId, CreateCategoryRequest request) {
         return save(new Category(userId, request.name(), request.type(), request.color()));
     }
 
+    @Transactional
     public Category update(UUID userId, UUID id, UpdateCategoryRequest request) {
-        var category = categories.findByIdAndUserId(id, userId).orElseThrow(() -> new NotFoundException(NOT_FOUND));
+        var category = categories.findForUpdateByIdAndUserId(id, userId)
+                .orElseThrow(() -> new NotFoundException(NOT_FOUND));
         category.update(request.name(), request.color(), request.archived());
         return save(category);
     }
