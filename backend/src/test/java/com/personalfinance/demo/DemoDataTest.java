@@ -2,15 +2,25 @@ package com.personalfinance.demo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
+import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+
+import com.personalfinance.category.model.Category;
+import com.personalfinance.category.repository.CategoryRepository;
+import com.personalfinance.category.service.InitialCategories;
 
 class DemoDataTest {
 
@@ -102,6 +112,23 @@ class DemoDataTest {
                 .containsExactly(
                         tuple("Conta de água", new BigDecimal("95.00"), today.plusDays(2), "Moradia", null),
                         tuple("Seguro do carro", new BigDecimal("240.00"), today.plusDays(5), "Transporte", null));
+    }
+
+    /** The loader looks categories up by name, so a renamed one must fail here and not at the API start. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void usesOnlyInitialCategories() {
+        var repository = mock(CategoryRepository.class);
+        new InitialCategories(repository).createFor(UUID.randomUUID());
+        ArgumentCaptor<List<Category>> saved = ArgumentCaptor.forClass(List.class);
+        verify(repository).saveAll(saved.capture());
+        var plan = DemoData.plan(TODAY);
+
+        var used = Stream.of(plan.transactions().stream().map(t -> t.category()),
+                plan.rules().stream().map(r -> r.category()),
+                plan.purchases().stream().map(p -> p.category())).flatMap(names -> names);
+
+        assertThat(used).isSubsetOf(saved.getValue().stream().map(Category::getName).toList());
     }
 
     private static DemoData.PlannedPayment payment(String dueOn) {
