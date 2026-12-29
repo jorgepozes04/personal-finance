@@ -4,7 +4,7 @@ import { currentMonth, isMonth } from '../../lib/dates'
 import { useSession } from '../auth/useSession'
 import { Agenda } from './Agenda'
 import { CategoryExpenses } from './CategoryExpenses'
-import { EvolutionChart } from './EvolutionChart'
+import { LazyEvolutionChart } from './LazyEvolutionChart'
 import { MonthSummary } from './MonthSummary'
 import { Section } from './Section'
 import { useCategoryExpenses, useEvolution } from './useDashboard'
@@ -18,6 +18,8 @@ export function HomePage() {
   const [params] = useSearchParams()
   const requested = params.get('mes')
   const month = isMonth(requested) ? requested : currentMonth()
+  const evolution = useEvolution(month)
+  const categoryExpenses = useCategoryExpenses(month)
 
   return (
     <div className="flex flex-col gap-4">
@@ -29,17 +31,17 @@ export function HomePage() {
         id="evolution"
         title="Últimos 12 meses"
         note={PLANNED_NOTE}
-        query={useEvolution(month)}
+        query={evolution}
         loading="Carregando os últimos 12 meses..."
         failure="Não foi possível carregar os últimos 12 meses."
       >
-        {(months) => <EvolutionChart months={months} />}
+        {(months) => <LazyEvolutionChart months={months} />}
       </Section>
       <Section
         id="categories"
         title="Despesas por categoria"
         note={PLANNED_NOTE}
-        query={useCategoryExpenses(month)}
+        query={categoryExpenses}
         loading="Carregando as despesas por categoria..."
         failure="Não foi possível carregar as despesas por categoria."
       >

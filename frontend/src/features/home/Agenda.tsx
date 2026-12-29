@@ -40,13 +40,15 @@ function ItemList({ id, title, items, empty }: { id: string; title: string; item
 // What is late and what falls due soon, whatever the month on screen. A failure here never hides
 // the summary.
 export function Agenda() {
+  const agenda = useAgenda()
+
   return (
     <Section
       id="agenda"
       title="Vencimentos"
       level="h2"
       titleClassName="text-xl font-semibold"
-      query={useAgenda()}
+      query={agenda}
       loading="Carregando vencimentos..."
       failure="Não foi possível carregar os vencimentos."
     >
