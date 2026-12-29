@@ -75,6 +75,32 @@ class EvolutionIT {
     }
 
     @Test
+    void entriesOutsideTheTwelveMonthsAreIgnored() throws Exception {
+        var client = ApiClient.loggedIn(port);
+        var salary = categoryId(client, "Salário");
+        var housing = categoryId(client, "Moradia");
+        var card = card(client, "Nubank", "5000.00", 25, 5);
+        for (var date : new String[] { "2024-06-15", "2025-12-31", "2027-01-01", "2028-06-15" }) {
+            create(client, "Salário", "5000.00", date, salary);
+        }
+        buy(client, card, "Geladeira", "600.00", 3, "2024-06-15", housing);
+        // A purchase cannot be in the future: move the clock to record the later one.
+        clock.set(LocalDateTime.of(2028, 6, 21, 12, 0));
+        buy(client, card, "Fogão", "300.00", 1, "2028-06-15", housing);
+        create(client, "Aluguel", "10.00", "2026-01-01", housing);
+        create(client, "Aluguel", "20.00", "2026-12-31", housing);
+
+        var months = evolution(client, "2026-12");
+
+        assertThat(months).hasSize(12);
+        assertThat(figures(months, "2026-01")).isEqualTo("0.00/10.00/-10.00");
+        assertThat(figures(months, "2026-12")).isEqualTo("0.00/20.00/-20.00");
+        for (int month = 2; month <= 11; month++) {
+            assertThat(figures(months, "2026-%02d".formatted(month))).isEqualTo("0.00/0.00/0.00");
+        }
+    }
+
+    @Test
     void skippedAndOtherUsersDataAreLeftOut() throws Exception {
         var client = ApiClient.loggedIn(port);
         var other = ApiClient.loggedIn(port);
