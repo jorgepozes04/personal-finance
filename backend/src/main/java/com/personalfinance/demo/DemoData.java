@@ -11,7 +11,8 @@ import com.personalfinance.card.model.InstallmentPlan;
 
 /**
  * The fictitious content of the demo account, relative to the day it is loaded: the current month and the five before
- * it. Pure, so it is tested apart from the database. Categories are the initial ones, by name.
+ * it. What is due before that day is settled or paid on its due date; the rest stays pending. Pure, so it is tested
+ * apart from the database. Categories are the initial ones, by name.
  */
 public final class DemoData {
 
@@ -89,7 +90,7 @@ public final class DemoData {
     private static PlannedTransaction transaction(String description, String amount, LocalDate dueOn, String category,
             LocalDate today) {
         return new PlannedTransaction(description, new BigDecimal(amount), dueOn, category,
-                dueOn.isAfter(today) ? null : dueOn);
+                dueOn.isBefore(today) ? dueOn : null);
     }
 
     private static List<PlannedRule> rules(LocalDate today) {
@@ -121,14 +122,13 @@ public final class DemoData {
         return new PlannedPurchase(description, new BigDecimal(amount), installmentCount, purchasedOn, category);
     }
 
-    /** Every closed invoice due before the current month is paid on its due date. */
+    /** Every invoice due before today is paid on its due date; it has closed by then. */
     private static List<PlannedPayment> payments(LocalDate today, List<PlannedPurchase> purchases) {
-        var current = YearMonth.from(today);
         var dueDates = new TreeMap<YearMonth, LocalDate>();
         for (var purchase : purchases) {
             for (var installment : InstallmentPlan.of(purchase.amount(), purchase.installmentCount(),
                     purchase.purchasedOn(), CARD.closingDay(), CARD.dueDay())) {
-                if (installment.closingOn().isBefore(today) && installment.dueMonth().isBefore(current)) {
+                if (installment.dueOn().isBefore(today)) {
                     dueDates.put(installment.dueMonth(), installment.dueOn());
                 }
             }

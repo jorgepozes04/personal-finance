@@ -12,8 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.personalfinance.card.model.InstallmentPlan;
-
 class DemoDataTest {
 
     private static final LocalDate TODAY = LocalDate.of(2027, 1, 15);
@@ -77,33 +75,34 @@ class DemoDataTest {
         assertThat(plan.purchases()).allSatisfy(p -> assertThat(p.purchasedOn()).isBeforeOrEqualTo(TODAY));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "2027-01-15", "2028-02-29", "2027-03-01", "2027-01-31", "2026-12-25" })
-    void paysEveryClosedInvoiceOfThePastMonthsOnItsDueDate(String date) {
-        var today = LocalDate.parse(date);
-        var plan = DemoData.plan(today);
+    @Test
+    void paysEveryInvoiceAlreadyDueOnItsDueDate() {
+        assertThat(DemoData.plan(TODAY).payments()).containsExactly(
+                payment("2026-09-05"), payment("2026-10-05"), payment("2026-11-05"), payment("2026-12-05"),
+                payment("2027-01-05"));
+    }
 
-        var expected = plan.purchases().stream()
-                .flatMap(p -> InstallmentPlan.of(p.amount(), p.installmentCount(), p.purchasedOn(), 25, 5).stream())
-                .filter(i -> i.closingOn().isBefore(today) && i.dueMonth().isBefore(YearMonth.from(today)))
-                .map(i -> new DemoData.PlannedPayment(i.dueMonth(), i.dueOn()))
-                .distinct()
-                .toList();
+    @Test
+    void anInvoiceDueTodayStaysUnpaid() {
+        assertThat(DemoData.plan(LocalDate.of(2027, 1, 5)).payments()).extracting(p -> p.paidOn())
+                .last().isEqualTo(LocalDate.of(2026, 12, 5));
+    }
 
-        assertThat(expected).isNotEmpty();
-        assertThat(plan.payments()).containsExactlyInAnyOrderElementsOf(expected);
+    private static DemoData.PlannedPayment payment(String dueOn) {
+        var date = LocalDate.parse(dueOn);
+        return new DemoData.PlannedPayment(YearMonth.from(date), date);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "2027-01-15", "2028-02-29", "2027-03-01", "2027-01-01", "2027-01-31" })
+    @ValueSource(strings = { "2027-01-15", "2028-02-29", "2027-03-01", "2027-01-01", "2027-01-08", "2027-01-31" })
     void nothingHappensAfterToday(String date) {
         var today = LocalDate.parse(date);
         var plan = DemoData.plan(today);
 
         assertThat(plan.purchases()).allSatisfy(p -> assertThat(p.purchasedOn()).isBeforeOrEqualTo(today));
         assertThat(plan.payments()).allSatisfy(p -> assertThat(p.paidOn()).isBeforeOrEqualTo(today));
-        // Settled on the due date once it arrives, pending until then.
+        // Settled on the due date once it has passed; pending if due today or later.
         assertThat(plan.transactions()).allSatisfy(
-                t -> assertThat(t.settledOn()).isEqualTo(t.dueOn().isAfter(today) ? null : t.dueOn()));
+                t -> assertThat(t.settledOn()).isEqualTo(t.dueOn().isBefore(today) ? t.dueOn() : null));
     }
 }

@@ -3,26 +3,30 @@ package com.personalfinance.demo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.personalfinance.ApiClient;
-import com.personalfinance.MutableClock;
 import com.personalfinance.TestcontainersConfiguration;
 
-/** The data is loaded at startup, when the clock reads 2026-12-21. */
-@Import({ TestcontainersConfiguration.class, MutableClock.Configuration.class })
+/** The data is loaded at startup, on 2026-12-15, the day the internet bill is due. */
+@Import({ TestcontainersConfiguration.class, DemoDataLoaderIT.FixedClock.class })
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "app.demo-data=true")
 class DemoDataLoaderIT {
 
@@ -40,6 +44,16 @@ class DemoDataLoaderIT {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClock {
+
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(Instant.parse("2026-12-15T15:00:00Z"), ZoneId.of("America/Sao_Paulo"));
+        }
+    }
+
     @Test
     void theDemoUserLogsInAndSeesTheData() {
         var client = loggedIn();
@@ -53,19 +67,17 @@ class DemoDataLoaderIT {
     }
 
     @Test
-    void theOccurrencesAlreadyDueAreSettled() {
-        assertThat(count("transactions WHERE rule_id IS NOT NULL AND due_on < DATE '2026-12-21'")).isEqualTo(4);
-        assertThat(count("transactions WHERE rule_id IS NOT NULL AND due_on < DATE '2026-12-21'"
-                + " AND status <> 'SETTLED'")).isZero();
-        assertThat(count("transactions WHERE rule_id IS NOT NULL AND due_on > DATE '2026-12-21'"
-                + " AND status <> 'PENDING'")).isZero();
+    void onlyTheOccurrencesDueBeforeTodayAreSettled() {
+        assertThat(jdbcTemplate.queryForList("SELECT description || ' ' || status FROM transactions"
+                + " WHERE rule_id IS NOT NULL AND due_on < DATE '2027-01-01' ORDER BY due_on", String.class))
+                .containsExactly("Salário SETTLED", "Aluguel SETTLED", "Internet PENDING", "Streaming PENDING");
     }
 
     @Test
-    void theInvoicesOfPastMonthsArePaid() {
-        assertThat(count("invoices WHERE due_month < DATE '2026-12-01'")).isPositive();
-        assertThat(count("invoices WHERE due_month < DATE '2026-12-01' AND paid_on IS DISTINCT FROM due_on")).isZero();
-        assertThat(count("invoices WHERE due_month >= DATE '2026-12-01' AND paid_on IS NOT NULL")).isZero();
+    void theInvoicesAlreadyDueArePaid() {
+        assertThat(count("invoices WHERE due_on < DATE '2026-12-15'")).isPositive();
+        assertThat(count("invoices WHERE due_on < DATE '2026-12-15' AND paid_on IS DISTINCT FROM due_on")).isZero();
+        assertThat(count("invoices WHERE due_on >= DATE '2026-12-15' AND paid_on IS NOT NULL")).isZero();
     }
 
     @Test
