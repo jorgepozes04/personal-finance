@@ -22,6 +22,11 @@ public class MutableClock extends Clock {
         this.zone = zone;
     }
 
+    /** A clock outside Spring, e.g. in a unit test. {@code local} is the date and time in Brazil. */
+    public static MutableClock at(LocalDateTime local) {
+        return new MutableClock(local.atZone(BRAZIL).toInstant(), BRAZIL);
+    }
+
     /** {@code local} is the date and time in Brazil. */
     public void set(LocalDateTime local) {
         now = local.atZone(BRAZIL).toInstant();
@@ -48,7 +53,7 @@ public class MutableClock extends Clock {
         @Bean
         @Primary
         MutableClock mutableClock() {
-            return new MutableClock(LocalDateTime.of(2026, 12, 21, 12, 0).atZone(BRAZIL).toInstant(), BRAZIL);
+            return at(LocalDateTime.of(2026, 12, 21, 12, 0));
         }
     }
 }

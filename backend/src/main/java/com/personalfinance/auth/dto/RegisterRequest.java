@@ -1,5 +1,6 @@
 package com.personalfinance.auth.dto;
 
+import jakarta.validation.GroupSequence;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -9,6 +10,9 @@ import com.personalfinance.shared.validation.MaxUtf8Bytes;
 import com.personalfinance.shared.validation.NoControlCharacters;
 import com.personalfinance.user.model.Emails;
 
+// The password rules run only once every field rule passes, so a password never gets two messages.
+@GroupSequence({ RegisterRequest.class, NonTrivialPassword.AfterFields.class })
+@NonTrivialPassword(groups = NonTrivialPassword.AfterFields.class)
 public record RegisterRequest(
         @NotBlank(message = "Informe seu nome.")
         @Size(max = 120, message = "O nome deve ter no máximo 120 caracteres.")

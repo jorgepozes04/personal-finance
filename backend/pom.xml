@@ -107,6 +107,8 @@
                     <systemPropertyVariables>
                         <!-- A developer's .env with DEMO_DATA=true must not reach the tests. -->
                         <app.demo-data>false</app.demo-data>
+                        <!-- The tests register many accounts from one address. -->
+                        <app.auth.registrations-per-hour>1000000</app.auth.registrations-per-hour>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -117,6 +119,8 @@
                     <systemPropertyVariables>
                         <!-- A developer's .env with DEMO_DATA=true must not reach the tests. -->
                         <app.demo-data>false</app.demo-data>
+                        <!-- The tests register many accounts from one address. -->
+                        <app.auth.registrations-per-hour>1000000</app.auth.registrations-per-hour>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

@@ -38,5 +38,13 @@ app:
   time-zone: America/Sao_Paulo
   database:
     lock-timeout: 10s
+  # Kept in memory, per instance: a restart clears them.
+  auth:
+    # This many wrong passwords for one e-mail within the window block that e-mail for the lockout.
+    login-failures: 5
+    login-window: 15m
+    login-lockout: 15m
+    # Registration attempts per address per hour.
+    registrations-per-hour: 10
   # When true, the demo account demo@example.com is created at startup, unless it exists.
   demo-data: ${DEMO_DATA:false}

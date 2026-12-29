@@ -101,6 +101,22 @@ class RegistrationIT {
     }
 
     @Test
+    void rejectsTrivialPasswordsOnThePasswordField() throws Exception {
+        var client = new ApiClient(port);
+        var email = uniqueEmail();
+
+        var spaces = client.postJson("/api/auth/register", body("Ana", email, "         "));
+        var sameAsEmail = client.postJson("/api/auth/register", body("Ana", email, email.toUpperCase()));
+
+        assertThat(spaces.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(spaces.body()).get("errors").get("password").asString())
+                .isEqualTo("A senha não pode ter só espaços.");
+        assertThat(sameAsEmail.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(sameAsEmail.body()).get("errors").get("password").asString())
+                .isEqualTo("A senha não pode ser igual ao e-mail.");
+    }
+
+    @Test
     void rejectsControlCharactersInName() throws Exception {
         var client = new ApiClient(port);
 
