@@ -10,9 +10,9 @@ import org.springframework.context.annotation.Import;
 import com.personalfinance.TestcontainersConfiguration;
 import com.personalfinance.user.repository.UserRepository;
 
-/** DEMO_DATA is fixed here so that a developer's .env with the switch on does not reach this test. */
+/** The switch is fixed here too, so that a run outside Maven (an IDE) does not pick it up from a developer's .env. */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = "DEMO_DATA=false")
+@SpringBootTest(properties = "app.demo-data=false")
 class DemoDataOffIT {
 
     @Autowired

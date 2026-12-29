@@ -115,7 +115,7 @@ No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o
 
 ## Testes
 
-Os testes do backend usam um PostgreSQL temporário, então o Docker precisa estar em execução.
+Os testes do backend usam um PostgreSQL temporário, então o Docker precisa estar em execução. Eles rodam sem os dados de exemplo, mesmo com `DEMO_DATA=true` no `.env`.
 
 ```bash
 cd backend
