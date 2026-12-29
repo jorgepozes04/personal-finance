@@ -539,7 +539,7 @@ describe('a record that changed elsewhere', () => {
 })
 
 describe('a reload that fails', () => {
-  it('keeps the form and what was typed', async () => {
+  it('keeps the form and what was typed, says so, and lets the user try again', async () => {
     routes[SAVE] = staleVersion
     const user = await openEdit()
     await user.type(screen.getByLabelText('Descrição'), ' novo')
@@ -548,10 +548,9 @@ describe('a reload that fails', () => {
     routes[ONE] = status(502)
 
     await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
-    await waitFor(() => expect(queryClient.getQueryState(['transaction', 't1'])?.status).toBe('error'))
-    await new Promise((resolve) => setTimeout(resolve, 20))
 
+    expect(await screen.findByText('Não foi possível carregar o lançamento.')).toHaveAttribute('role', 'alert')
     expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel novo')
-    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
   })
 })

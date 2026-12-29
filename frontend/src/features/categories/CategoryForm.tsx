@@ -5,7 +5,7 @@ import { ApiError, isStaleVersion } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import { FormField } from '../../components/FormField'
 import { SelectField } from '../../components/SelectField'
-import { StaleVersionNotice } from '../../components/StaleVersionNotice'
+import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useCategoryMutation } from './useCategories'
 
@@ -61,9 +61,9 @@ export function CreateCategoryForm() {
   )
 }
 
-type EditProps = { category: Category; onSaved: () => void; onCancel: () => void; onReload: () => void }
+type EditProps = { category: Category; onSaved: () => void; onCancel: () => void; reload: Reload }
 
-export function EditCategoryForm({ category, onSaved, onCancel, onReload }: EditProps) {
+export function EditCategoryForm({ category, onSaved, onCancel, reload }: EditProps) {
   const formRef = useRef<HTMLFormElement>(null)
   // The category as the form opened it. A background refresh changes the prop, but the fields and the version sent
   // must stay the opened ones until a reload is asked for.
@@ -96,7 +96,7 @@ export function EditCategoryForm({ category, onSaved, onCancel, onReload }: Edit
       className="flex min-w-0 flex-col gap-4"
     >
       {isStaleVersion(update.error) ? (
-        <StaleVersionNotice message={errorMessage(update.error)} onReload={onReload} />
+        <StaleVersionNotice message={errorMessage(update.error)} {...reload} />
       ) : (
         <GeneralError error={update.error} fields={['name', 'color']} />
       )}

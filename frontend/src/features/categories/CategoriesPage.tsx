@@ -3,11 +3,14 @@ import { Button } from '@/components/ui/button'
 import { updateCategory, type Category } from '../../api/categories'
 import { errorMessage } from '../../api/errorMessage'
 import { RefreshError } from '../../components/RefreshError'
+import type { Reload } from '../../components/StaleVersionNotice'
+import { useReload } from '../../components/useReload'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { CreateCategoryForm, EditCategoryForm } from './CategoryForm'
 import { useCategories, useCategoryMutation } from './useCategories'
 
 const ARCHIVED_FOCUS = 'archived'
+const LOAD_FAILED = 'Não foi possível carregar as categorias.'
 const editFocus = (category: Category) => `edit-${category.id}`
 
 type RowProps = {
@@ -15,7 +18,7 @@ type RowProps = {
   editing: boolean
   // Changes when the edit form has to be filled again.
   reloads: number
-  onReload: () => void
+  reload: Reload
   focusAfter: (key: string) => void
   onEdit: () => void
   onCancel: () => void
@@ -40,7 +43,7 @@ function ArchiveError({ error }: { error: unknown }) {
   return error ? <p role="alert" className="basis-full text-red-700">{errorMessage(error)}</p> : null
 }
 
-function ActiveRow({ category, editing, reloads, onReload, focusAfter, onEdit, onCancel }: RowProps) {
+function ActiveRow({ category, editing, reloads, reload, focusAfter, onEdit, onCancel }: RowProps) {
   const archive = useArchive(category, true)
   const { ref, remember } = useRestoreFocus<HTMLButtonElement>(archive.isPending)
 
@@ -50,7 +53,7 @@ function ActiveRow({ category, editing, reloads, onReload, focusAfter, onEdit, o
         <EditCategoryForm
           key={`${category.id}-${reloads}`}
           category={category}
-          onReload={onReload}
+          reload={reload}
           onSaved={() => {
             focusAfter(editFocus(category))
             onCancel()
@@ -126,7 +129,7 @@ export function CategoriesPage() {
   const { data: categories, isPending, isRefetchError, refetch } = useCategories()
   const [editingId, setEditingId] = useState<string>()
   const [pendingFocus, setPendingFocus] = useState<string>()
-  const [reloads, setReloads] = useState(0)
+  const { reloads, notice, reset } = useReload(refetch, LOAD_FAILED)
   const page = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -144,16 +147,10 @@ export function CategoriesPage() {
   if (!categories) {
     return (
       <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar as categorias.</p>
+        <p role="alert">{LOAD_FAILED}</p>
         <Button onClick={() => void refetch()}>Tentar novamente</Button>
       </div>
     )
-  }
-
-  // A failed reload keeps the form, and what was typed in it.
-  async function reload() {
-    const { isSuccess } = await refetch()
-    if (isSuccess) setReloads((count) => count + 1)
   }
 
   const active = categories.filter((category) => !category.archived)
@@ -174,9 +171,12 @@ export function CategoriesPage() {
                 category={category}
                 editing={editingId === category.id}
                 reloads={reloads}
-                onReload={() => void reload()}
+                reload={notice}
                 focusAfter={setPendingFocus}
-                onEdit={() => setEditingId(category.id)}
+                onEdit={() => {
+                  reset()
+                  setEditingId(category.id)
+                }}
                 onCancel={() => setEditingId(undefined)}
               />
             ))}

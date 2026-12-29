@@ -15,8 +15,9 @@ import { AmountField } from '../../components/AmountField'
 import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
-import { StaleVersionNotice } from '../../components/StaleVersionNotice'
+import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
+import { useReload } from '../../components/useReload'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { currentMonth, firstDueDate, formatDate, INVALID_DATE, nextDateWithDay, parseDate, today } from '../../lib/dates'
 import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
@@ -44,6 +45,8 @@ function dueHint(dueDate: string, startsOn: string, creating: boolean): string {
   return `Repete todo dia ${day}${from}.${day > 28 ? ' Em meses mais curtos, vale o último dia.' : ''}`
 }
 
+const LOAD_FAILED = 'Não foi possível carregar o lançamento fixo.'
+
 function BackLink() {
   return (
     <Link to="/fixos" className="underline underline-offset-4">
@@ -64,7 +67,7 @@ function DeleteRule({ rule }: { rule: RecurringRule }) {
   )
 }
 
-function RecurringRuleForm({ rule, onReload }: { rule?: RecurringRule; onReload?: () => void }) {
+function RecurringRuleForm({ rule, reload }: { rule?: RecurringRule; reload?: Reload }) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const categories = useCategories()
@@ -149,8 +152,8 @@ function RecurringRuleForm({ rule, onReload }: { rule?: RecurringRule; onReload?
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
-        {onReload && isStaleVersion(save.error) ? (
-          <StaleVersionNotice message={errorMessage(save.error)} onReload={onReload} />
+        {reload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} {...reload} />
         ) : (
           general && <p role="alert" className="text-red-700">{general}</p>
         )}
@@ -211,16 +214,10 @@ function RecurringRuleForm({ rule, onReload }: { rule?: RecurringRule; onReload?
 function EditRecurringRule({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useRecurringRule(id)
 
-  const [reloads, setReloads] = useState(0)
-
-  // A failed reload keeps the form, and what was typed in it.
-  async function reload() {
-    const { isSuccess } = await refetch()
-    if (isSuccess) setReloads((count) => count + 1)
-  }
+  const { reloads, notice } = useReload(refetch, LOAD_FAILED)
 
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
-  if (data) return <RecurringRuleForm key={`${data.id}-${reloads}`} rule={data} onReload={() => void reload()} />
+  if (data) return <RecurringRuleForm key={`${data.id}-${reloads}`} rule={data} reload={notice} />
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (
@@ -232,7 +229,7 @@ function EditRecurringRule({ id }: { id: string }) {
   }
   return (
     <div className="flex flex-col items-start gap-4">
-      <p role="alert">Não foi possível carregar o lançamento fixo.</p>
+      <p role="alert">{LOAD_FAILED}</p>
       <Button onClick={() => void refetch()}>Tentar novamente</Button>
     </div>
   )

@@ -15,8 +15,9 @@ import { AmountField } from '../../components/AmountField'
 import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
-import { StaleVersionNotice } from '../../components/StaleVersionNotice'
+import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
+import { useReload } from '../../components/useReload'
 import { currentMonth, INVALID_DATE, parseDate, today } from '../../lib/dates'
 import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
 import { CategoryChoice } from '../categories/CategoryChoice'
@@ -26,6 +27,8 @@ import { monthPath } from './paths'
 import { useTransaction, useTransactionMutation } from './useTransactions'
 
 type Kind = Category['type']
+
+const LOAD_FAILED = 'Não foi possível carregar o lançamento.'
 
 function BackLink({ to }: { to: string }) {
   return (
@@ -47,7 +50,7 @@ function DeleteTransaction({ transaction }: { transaction: Transaction }) {
   )
 }
 
-function TransactionForm({ transaction, onReload }: { transaction?: Transaction; onReload?: () => void }) {
+function TransactionForm({ transaction, reload }: { transaction?: Transaction; reload?: Reload }) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const checkboxId = useId()
@@ -133,8 +136,8 @@ function TransactionForm({ transaction, onReload }: { transaction?: Transaction;
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
-        {onReload && isStaleVersion(save.error) ? (
-          <StaleVersionNotice message={errorMessage(save.error)} onReload={onReload} />
+        {reload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} {...reload} />
         ) : (
           general && <p role="alert" className="text-red-700">{general}</p>
         )}
@@ -204,16 +207,10 @@ function TransactionForm({ transaction, onReload }: { transaction?: Transaction;
 function EditTransaction({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useTransaction(id)
 
-  const [reloads, setReloads] = useState(0)
-
-  // A failed reload keeps the form, and what was typed in it.
-  async function reload() {
-    const { isSuccess } = await refetch()
-    if (isSuccess) setReloads((count) => count + 1)
-  }
+  const { reloads, notice } = useReload(refetch, LOAD_FAILED)
 
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
-  if (data) return <TransactionForm key={`${data.id}-${reloads}`} transaction={data} onReload={() => void reload()} />
+  if (data) return <TransactionForm key={`${data.id}-${reloads}`} transaction={data} reload={notice} />
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (
@@ -225,7 +222,7 @@ function EditTransaction({ id }: { id: string }) {
   }
   return (
     <div className="flex flex-col items-start gap-4">
-      <p role="alert">Não foi possível carregar o lançamento.</p>
+      <p role="alert">{LOAD_FAILED}</p>
       <Button onClick={() => void refetch()}>Tentar novamente</Button>
     </div>
   )

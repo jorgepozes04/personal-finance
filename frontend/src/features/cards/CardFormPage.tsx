@@ -7,8 +7,9 @@ import { errorMessage, generalError } from '../../api/errorMessage'
 import { AmountField } from '../../components/AmountField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
-import { StaleVersionNotice } from '../../components/StaleVersionNotice'
+import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
+import { useReload } from '../../components/useReload'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
 import { useCard, useCardMutation } from './useCards'
@@ -25,6 +26,8 @@ function parseDay(text: string): number | null {
   const day = Number(clean)
   return day >= 1 && day <= 31 ? day : null
 }
+
+const LOAD_FAILED = 'Não foi possível carregar o cartão.'
 
 function BackLink() {
   return (
@@ -46,7 +49,7 @@ function DeleteCard({ card }: { card: Card }) {
   )
 }
 
-function CardForm({ card, onReload }: { card?: Card; onReload?: () => void }) {
+function CardForm({ card, reload }: { card?: Card; reload?: Reload }) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
@@ -116,8 +119,8 @@ function CardForm({ card, onReload }: { card?: Card; onReload?: () => void }) {
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
-        {onReload && isStaleVersion(save.error) ? (
-          <StaleVersionNotice message={errorMessage(save.error)} onReload={onReload} />
+        {reload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} {...reload} />
         ) : (
           general && <p role="alert" className="text-red-700">{general}</p>
         )}
@@ -163,16 +166,10 @@ function CardForm({ card, onReload }: { card?: Card; onReload?: () => void }) {
 function EditCard({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useCard(id)
 
-  const [reloads, setReloads] = useState(0)
-
-  // A failed reload keeps the form, and what was typed in it.
-  async function reload() {
-    const { isSuccess } = await refetch()
-    if (isSuccess) setReloads((count) => count + 1)
-  }
+  const { reloads, notice } = useReload(refetch, LOAD_FAILED)
 
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
-  if (data) return <CardForm key={`${data.id}-${reloads}`} card={data} onReload={() => void reload()} />
+  if (data) return <CardForm key={`${data.id}-${reloads}`} card={data} reload={notice} />
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (
@@ -184,7 +181,7 @@ function EditCard({ id }: { id: string }) {
   }
   return (
     <div className="flex flex-col items-start gap-4">
-      <p role="alert">Não foi possível carregar o cartão.</p>
+      <p role="alert">{LOAD_FAILED}</p>
       <Button onClick={() => void refetch()}>Tentar novamente</Button>
     </div>
   )

@@ -391,6 +391,20 @@ describe('a category that changed elsewhere', () => {
 
   const editForm = () => within(section('Saídas')).getByRole('form')
 
+  it('does not carry a failed reload over to the next edit', async () => {
+    const user = await saveStale(4)
+    routes[LIST] = status(502)
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+    await screen.findByText('Não foi possível carregar as categorias.')
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await user.click(screen.getByRole('button', { name: 'Editar Casa' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByText(STALE_MESSAGE)
+
+    expect(screen.queryByText('Não foi possível carregar as categorias.')).not.toBeInTheDocument()
+  })
+
   it('keeps what was typed on a stale version', async () => {
     await saveStale(4)
 

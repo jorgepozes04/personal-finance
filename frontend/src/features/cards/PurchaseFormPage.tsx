@@ -10,8 +10,9 @@ import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { SelectField } from '../../components/SelectField'
 import { FormField } from '../../components/FormField'
-import { StaleVersionNotice } from '../../components/StaleVersionNotice'
+import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
+import { useReload } from '../../components/useReload'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { formatDate, formatMonth, INVALID_DATE, parseDate, today } from '../../lib/dates'
 import { firstInvoice, installmentHint, splitInstallments } from '../../lib/invoicePreview'
@@ -28,6 +29,8 @@ const COUNTS = Array.from({ length: 24 }, (_, index) => index + 1)
 // The fields checked before sending, in the order of the form.
 const CHECKED_FIELDS = ['cardId', 'amount', 'purchasedOn', 'installmentCount'] as const
 type CheckedField = (typeof CHECKED_FIELDS)[number]
+
+const LOAD_FAILED = 'Não foi possível carregar a compra.'
 
 function BackLink({ cardId }: { cardId?: string }) {
   return (
@@ -49,9 +52,9 @@ function DeletePurchase({ purchase }: { purchase: Purchase }) {
   )
 }
 
-type FormProps = { cards: Card[]; purchase?: Purchase; initialCardId?: string; onReload?: () => void }
+type FormProps = { cards: Card[]; purchase?: Purchase; initialCardId?: string; reload?: Reload }
 
-function PurchaseForm({ cards, purchase, initialCardId = '', onReload }: FormProps) {
+function PurchaseForm({ cards, purchase, initialCardId = '', reload }: FormProps) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const categories = useCategories()
@@ -148,8 +151,8 @@ function PurchaseForm({ cards, purchase, initialCardId = '', onReload }: FormPro
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
-        {onReload && isStaleVersion(save.error) ? (
-          <StaleVersionNotice message={errorMessage(save.error)} onReload={onReload} />
+        {reload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} {...reload} />
         ) : (
           general && <p role="alert" className="text-red-700">{general}</p>
         )}
@@ -268,13 +271,7 @@ function EditPurchase({ id }: { id: string }) {
   const purchase = usePurchase(id)
   const cards = useCards()
 
-  const [reloads, setReloads] = useState(0)
-
-  // A failed reload keeps the form, and what was typed in it.
-  async function reload() {
-    const { isSuccess } = await purchase.refetch()
-    if (isSuccess) setReloads((count) => count + 1)
-  }
+  const { reloads, notice } = useReload(purchase.refetch, LOAD_FAILED)
 
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
   if (purchase.data && cards.data) {
@@ -283,7 +280,7 @@ function EditPurchase({ id }: { id: string }) {
         key={`${purchase.data.id}-${reloads}`}
         cards={cards.data}
         purchase={purchase.data}
-        onReload={() => void reload()}
+        reload={notice}
       />
     )
   }
@@ -297,7 +294,7 @@ function EditPurchase({ id }: { id: string }) {
     )
   }
   if (purchase.error) {
-    return <LoadError message="Não foi possível carregar a compra." onRetry={() => void purchase.refetch()} />
+    return <LoadError message={LOAD_FAILED} onRetry={() => void purchase.refetch()} />
   }
   return <LoadError message="Não foi possível carregar os cartões." onRetry={() => void cards.refetch()} />
 }
