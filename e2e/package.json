@@ -1,0 +1,13 @@
+{
+  "name": "personal-finance-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "unit": "node --test dates.test.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
