@@ -26,10 +26,10 @@ function Name({ children }: { children: string }) {
   return <span className="min-w-0 flex-1 break-words">{children}</span>
 }
 
-// PUT replaces everything, so the current name and color go along.
+// PUT replaces everything, so the current name and color go along, with the version they came from.
 function useArchive(category: Category, archived: boolean) {
   return useCategoryMutation(() =>
-    updateCategory(category.id, { name: category.name, color: category.color, archived }),
+    updateCategory(category.id, { name: category.name, color: category.color, archived, version: category.version }),
   )
 }
 

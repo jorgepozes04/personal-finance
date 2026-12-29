@@ -12,6 +12,7 @@ const visa: Card = {
   closingDay: 25,
   dueDay: 5,
   archived: false,
+  version: 0,
 }
 
 function invoice(id: string, dueMonth: string, status: Invoice['status'], total: string): Invoice {

@@ -85,6 +85,6 @@ class CategoryConcurrencyIT {
     }
 
     private static String edit() {
-        return JSON.writeValueAsString(Map.of("name", "Depois", "color", "#445566", "archived", false));
+        return JSON.writeValueAsString(Map.of("name", "Depois", "color", "#445566", "archived", false, "version", 0));
     }
 }

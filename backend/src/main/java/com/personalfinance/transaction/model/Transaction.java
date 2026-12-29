@@ -72,6 +72,10 @@ public class Transaction {
     @Column(nullable = false)
     private boolean adjusted;
 
+    /** Grows when a value a person or the rule edits changes. Settling or skipping does not change it. */
+    @Column(nullable = false)
+    private long version;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
@@ -83,7 +87,7 @@ public class Transaction {
     public Transaction(UUID userId, Category category, String description, BigDecimal amount, LocalDate dueOn,
             LocalDate settledOn) {
         this.userId = userId;
-        update(category, description, amount, dueOn);
+        assign(category, description, amount.setScale(2), dueOn);
         this.settledOn = settledOn;
         this.status = settledOn == null ? TransactionStatus.PENDING : TransactionStatus.SETTLED;
     }
@@ -97,19 +101,16 @@ public class Transaction {
         return transaction;
     }
 
-    /** Marks an occurrence as adjusted when any of the four values changes. */
+    /** Marks an occurrence as adjusted, and increments the version, when any of the four values changes. */
     public void update(Category category, String description, BigDecimal amount, LocalDate dueOn) {
-        var newAmount = amount.setScale(2);
-        if (ruleId != null && (!this.category.getId().equals(category.getId()) || !this.description.equals(description)
-                || this.amount.compareTo(newAmount) != 0 || !this.dueOn.equals(dueOn))) {
+        if (change(category, description, amount.setScale(2), dueOn) && ruleId != null) {
             adjusted = true;
         }
-        assign(category, description, newAmount, dueOn);
     }
 
     /** Gives an occurrence the new values of its rule, without marking it as adjusted. */
     public void followRule(Category category, String description, BigDecimal amount, LocalDate dueOn) {
-        assign(category, description, amount, dueOn);
+        change(category, description, amount, dueOn);
     }
 
     /** Reactivates a skipped transaction with the values it has. */
@@ -120,6 +121,17 @@ public class Transaction {
     /** Makes an occurrence keep its values when its rule is edited. */
     public void markAdjusted() {
         this.adjusted = true;
+    }
+
+    /** Answers whether any value changed. A change increments the version. */
+    private boolean change(Category category, String description, BigDecimal amount, LocalDate dueOn) {
+        var changed = !this.category.getId().equals(category.getId()) || !this.description.equals(description)
+                || this.amount.compareTo(amount) != 0 || !this.dueOn.equals(dueOn);
+        assign(category, description, amount, dueOn);
+        if (changed) {
+            version++;
+        }
+        return changed;
     }
 
     private void assign(Category category, String description, BigDecimal amount, LocalDate dueOn) {
@@ -183,5 +195,9 @@ public class Transaction {
 
     public YearMonth getReferenceMonth() {
         return referenceMonth == null ? null : YearMonth.from(referenceMonth);
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

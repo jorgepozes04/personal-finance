@@ -23,6 +23,7 @@ import com.personalfinance.shared.database.Constraints;
 import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
+import com.personalfinance.shared.exception.StaleVersionException;
 
 @Service
 public class CardService {
@@ -74,8 +75,8 @@ public class CardService {
 
     @Transactional
     public CreditCard update(UUID userId, UUID id, UpdateCardRequest request) {
-        var card = cards.findForUpdateByIdAndUserId(id, userId)
-                .orElseThrow(() -> new NotFoundException(CardMessages.NOT_FOUND));
+        var card = findForUpdate(userId, id);
+        StaleVersionException.check(card.getVersion(), request.version());
         card.update(request.name(), request.limit(), request.closingDay(), request.dueDay(), request.archived());
         return save(card);
     }
@@ -107,6 +108,12 @@ public class CardService {
             throw new InvalidFieldException("cardId", CardMessages.ARCHIVED);
         }
         return card;
+    }
+
+    /** Locks the row until the end of the transaction. */
+    private CreditCard findForUpdate(UUID userId, UUID id) {
+        return cards.findForUpdateByIdAndUserId(id, userId)
+                .orElseThrow(() -> new NotFoundException(CardMessages.NOT_FOUND));
     }
 
     /** The unique index is the only duplicate check, so concurrent requests are safe too. */

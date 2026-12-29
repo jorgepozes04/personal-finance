@@ -135,7 +135,7 @@ class SettlementIT {
 
         var response = client.putJson("/api/transactions/" + id,
                 "{\"description\":\"Editado\",\"amount\":\"99.9\",\"dueOn\":\"2026-12-20\",\"categoryId\":\""
-                        + category + "\",\"settledOn\":null,\"status\":\"PENDING\"}");
+                        + category + "\",\"settledOn\":null,\"status\":\"PENDING\",\"version\":0}");
 
         assertThat(response.statusCode()).isEqualTo(200);
         var updated = get(client, id);

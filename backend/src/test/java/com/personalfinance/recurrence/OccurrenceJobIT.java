@@ -138,7 +138,7 @@ class OccurrenceJobIT {
         var category = categoryId(client, "Moradia");
         var ruleId = create(client, "Aluguel", 5, category, "2026-12-01", null);
         var archived = client.putJson("/api/categories/" + category,
-                "{\"name\":\"Moradia\",\"color\":\"#112233\",\"archived\":true}");
+                "{\"name\":\"Moradia\",\"color\":\"#112233\",\"archived\":true,\"version\":0}");
         assertThat(archived.statusCode()).isEqualTo(200);
 
         clock.set(LocalDateTime.of(2027, 1, 1, 0, 5));
@@ -209,7 +209,8 @@ class OccurrenceJobIT {
         var april = occurrenceId(ruleId, "2027-04-01");
         assertThat(client.putJson("/api/transactions/" + march + "/skip", "").statusCode()).isEqualTo(200);
         assertThat(client.putJson("/api/transactions/" + april,
-                TransactionTestSupport.body("Aluguel", "\"10\"", "2027-05-05", category)).statusCode()).isEqualTo(200);
+                TransactionTestSupport.edit("Aluguel", "\"10\"", "2027-05-05", category, 0)).statusCode())
+                .isEqualTo(200);
         var before = dueDates(jdbcTemplate, ruleId);
 
         clock.set(LocalDateTime.of(2027, 3, 1, 0, 5));

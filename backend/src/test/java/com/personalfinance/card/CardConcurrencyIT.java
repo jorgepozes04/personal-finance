@@ -79,7 +79,7 @@ class CardConcurrencyIT {
     }
 
     private static String edit() {
-        return JSON.writeValueAsString(
-                Map.of("name", "Depois", "limit", "2000", "closingDay", 6, "dueDay", 16, "archived", false));
+        return JSON.writeValueAsString(Map.of("name", "Depois", "limit", "2000", "closingDay", 6, "dueDay", 16,
+                "archived", false, "version", 0));
     }
 }

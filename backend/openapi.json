@@ -1101,9 +1101,13 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "archived", "availableLimit", "closingDay", "dueDay", "id", "limit", "name" ]
+        "required" : [ "archived", "availableLimit", "closingDay", "dueDay", "id", "limit", "name", "version" ]
       },
       "CategoryExpenseResponse" : {
         "type" : "object",
@@ -1143,9 +1147,13 @@
           "type" : {
             "type" : "string",
             "enum" : [ "INCOME", "EXPENSE" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "archived", "color", "id", "name", "type" ]
+        "required" : [ "archived", "color", "id", "name", "type", "version" ]
       },
       "CreateCategoryRequest" : {
         "type" : "object",
@@ -1588,9 +1596,13 @@
           "status" : {
             "type" : "string",
             "enum" : [ "PENDING", "SETTLED", "SKIPPED" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "amount", "category", "description", "dueOn", "id", "ruleId", "settledOn", "status" ]
+        "required" : [ "amount", "category", "description", "dueOn", "id", "ruleId", "settledOn", "status", "version" ]
       },
       "UpdateCardRequest" : {
         "type" : "object",
@@ -1618,9 +1630,13 @@
             "maxLength" : 60,
             "minLength" : 0,
             "pattern" : "[^\\p{Cc}]*"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "archived", "closingDay", "dueDay", "limit", "name" ]
+        "required" : [ "archived", "closingDay", "dueDay", "limit", "name", "version" ]
       },
       "UpdateCategoryRequest" : {
         "type" : "object",
@@ -1637,9 +1653,13 @@
             "maxLength" : 60,
             "minLength" : 0,
             "pattern" : "[^\\p{Cc}]*"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "archived", "color", "name" ]
+        "required" : [ "archived", "color", "name", "version" ]
       },
       "UpdateTransactionRequest" : {
         "type" : "object",
@@ -1660,9 +1680,13 @@
           "dueOn" : {
             "type" : "string",
             "format" : "date"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "amount", "categoryId", "description", "dueOn" ]
+        "required" : [ "amount", "categoryId", "description", "dueOn", "version" ]
       },
       "UserResponse" : {
         "type" : "object",

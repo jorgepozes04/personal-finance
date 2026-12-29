@@ -1,6 +1,7 @@
 package com.personalfinance.shared.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.CannotAcquireLockException;
@@ -29,5 +30,26 @@ class ApiExceptionHandlerTest {
                 .isEqualTo("handleConcurrentChange");
         assertThat(resolver.resolveMethodByThrowable(new DataIntegrityViolationException("x")).getName())
                 .isEqualTo("handleDatabaseError");
+    }
+
+    @Test
+    void answersAStaleVersionWithItsCode() {
+        assertThat(resolver.resolveMethodByThrowable(new StaleVersionException()).getName())
+                .isEqualTo("handleStaleVersion");
+
+        var problem = new ApiExceptionHandler().handleStaleVersion(new StaleVersionException());
+
+        assertThat(problem.getStatus()).isEqualTo(409);
+        assertThat(problem.getDetail()).isEqualTo("Este registro foi alterado em outra aba ou dispositivo."
+                + " Carregue a versão atual e refaça a alteração.");
+        assertThat(problem.getProperties()).containsEntry("code", "STALE_VERSION");
+    }
+
+    @Test
+    void checksTheVersion() {
+        StaleVersionException.check(3, 3);
+
+        assertThatThrownBy(() -> StaleVersionException.check(3, 2))
+                .isInstanceOf(StaleVersionException.class);
     }
 }

@@ -1,8 +1,8 @@
 package com.personalfinance.shared.exception;
 
-import static com.personalfinance.transaction.TransactionTestSupport.body;
 import static com.personalfinance.transaction.TransactionTestSupport.categoryId;
 import static com.personalfinance.transaction.TransactionTestSupport.create;
+import static com.personalfinance.transaction.TransactionTestSupport.edit;
 import static com.personalfinance.transaction.TransactionTestSupport.read;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,8 +41,8 @@ class ConcurrencyFailureIT {
         var id = create(client, "Antes", "10", "2026-12-05", category).get("id").asString();
         var executor = Executors.newSingleThreadExecutor();
         try (var lock = new RowLock(dataSource, "transactions", id)) {
-            Future<HttpResponse<String>> update = executor.submit(
-                    () -> client.putJson("/api/transactions/" + id, body("Depois", "\"20\"", "2026-12-06", category)));
+            Future<HttpResponse<String>> update = executor.submit(() -> client.putJson("/api/transactions/" + id,
+                    edit("Depois", "\"20\"", "2026-12-06", category, 0)));
 
             // The lock is held until the answer arrives: the request has to give up by itself.
             var response = update.get(15, TimeUnit.SECONDS);

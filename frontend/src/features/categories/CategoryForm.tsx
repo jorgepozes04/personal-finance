@@ -65,7 +65,7 @@ type EditProps = { category: Category; onSaved: () => void; onCancel: () => void
 export function EditCategoryForm({ category, onSaved, onCancel }: EditProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const update = useCategoryMutation((input: { name: string; color: string }) =>
-    updateCategory(category.id, { ...input, archived: category.archived }),
+    updateCategory(category.id, { ...input, archived: category.archived, version: category.version }),
   )
   const fieldErrors = fieldErrorsOf(update.error)
   useFocusFirstInvalid(formRef, update.error)

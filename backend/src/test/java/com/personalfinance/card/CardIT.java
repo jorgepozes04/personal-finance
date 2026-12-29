@@ -58,7 +58,7 @@ class CardIT {
         assertThat(json.get("limit").asString()).isEqualTo("100.00");
         assertThat(json.get("availableLimit").asString()).isEqualTo("100.00");
         var updated = client.putJson("/api/cards/" + json.get("id").asString(),
-                update("Escala", "1E+2", 1, 2, false));
+                update("Escala", "1E+2", 1, 2, false, 0));
         assertThat(JSON.readTree(updated.body()).get("limit").asString()).isEqualTo("100.00");
         assertThat(JSON.readTree(updated.body()).get("availableLimit").asString()).isEqualTo("100.00");
     }
@@ -69,7 +69,7 @@ class CardIT {
         client.postJson("/api/cards", card("Zeta", "100.00", 1, 10));
         var old = id(client.postJson("/api/cards", card("Antigo", "100.00", 1, 10)));
         client.postJson("/api/cards", card("alfa", "100.00", 1, 10));
-        client.putJson("/api/cards/" + old, update("Antigo", "100.00", 1, 10, true));
+        client.putJson("/api/cards/" + old, update("Antigo", "100.00", 1, 10, true, 0));
 
         var list = JSON.readTree(client.get("/api/cards").body());
 
@@ -83,7 +83,7 @@ class CardIT {
         var client = ApiClient.loggedIn(port);
         var id = id(client.postJson("/api/cards", card("Inter", "1000.00", 10, 20)));
 
-        var updated = client.putJson("/api/cards/" + id, update("Inter Gold", "2500.50", 12, 22, true));
+        var updated = client.putJson("/api/cards/" + id, update("Inter Gold", "2500.50", 12, 22, true, 0));
 
         assertThat(updated.statusCode()).isEqualTo(200);
         var json = JSON.readTree(updated.body());
@@ -92,7 +92,7 @@ class CardIT {
         assertThat(json.get("closingDay").asInt()).isEqualTo(12);
         assertThat(json.get("dueDay").asInt()).isEqualTo(22);
         assertThat(json.get("archived").asBoolean()).isTrue();
-        var restored = client.putJson("/api/cards/" + id, update("Inter Gold", "2500.50", 12, 22, false));
+        var restored = client.putJson("/api/cards/" + id, update("Inter Gold", "2500.50", 12, 22, false, 1));
         assertThat(JSON.readTree(restored.body()).get("archived").asBoolean()).isFalse();
     }
 
@@ -133,14 +133,14 @@ class CardIT {
         var id = id(client.postJson("/api/cards", card("Base", "100.00", 1, 2)));
         var path = "/api/cards/" + id;
 
-        assertError(client.putJson(path, update("", "100.00", 1, 2, false)), "name", "Informe um nome.");
-        assertError(client.putJson(path, update("a".repeat(61), "100.00", 1, 2, false)), "name",
+        assertError(client.putJson(path, update("", "100.00", 1, 2, false, 0)), "name", "Informe um nome.");
+        assertError(client.putJson(path, update("a".repeat(61), "100.00", 1, 2, false, 0)), "name",
                 "O nome deve ter no máximo 60 caracteres.");
-        assertError(client.putJson(path, update("Ok", "0", 1, 2, false)), "limit",
+        assertError(client.putJson(path, update("Ok", "0", 1, 2, false, 0)), "limit",
                 "Informe um valor entre 0,01 e 9.999.999.999,99.");
-        assertError(client.putJson(path, update("Ok", "100.00", 0, 2, false)), "closingDay",
+        assertError(client.putJson(path, update("Ok", "100.00", 0, 2, false, 0)), "closingDay",
                 "Informe um dia de 1 a 31.");
-        assertError(client.putJson(path, update("Ok", "100.00", 1, 32, false)), "dueDay",
+        assertError(client.putJson(path, update("Ok", "100.00", 1, 32, false, 0)), "dueDay",
                 "Informe um dia de 1 a 31.");
         assertError(client.putJson(path, card("Ok", "100.00", 1, 2)), "archived",
                 "Informe se o cartão está arquivado.");
@@ -165,9 +165,9 @@ class CardIT {
         client.postJson("/api/cards", card("Nubank", "100.00", 1, 2));
         var id = id(client.postJson("/api/cards", card("Inter", "100.00", 1, 2)));
 
-        assertError(client.putJson("/api/cards/" + id, update("NUBANK", "100.00", 1, 2, false)), "name",
+        assertError(client.putJson("/api/cards/" + id, update("NUBANK", "100.00", 1, 2, false, 0)), "name",
                 "Já existe um cartão com este nome.");
-        assertThat(client.putJson("/api/cards/" + id, update("INTER", "100.00", 1, 2, false)).statusCode())
+        assertThat(client.putJson("/api/cards/" + id, update("INTER", "100.00", 1, 2, false, 0)).statusCode())
                 .isEqualTo(200);
     }
 
@@ -191,7 +191,7 @@ class CardIT {
         var path = "/api/cards/" + UUID.randomUUID();
 
         assertThat(client.get(path).statusCode()).isEqualTo(404);
-        assertThat(client.putJson(path, update("X", "100.00", 1, 2, false)).statusCode()).isEqualTo(404);
+        assertThat(client.putJson(path, update("X", "100.00", 1, 2, false, 0)).statusCode()).isEqualTo(404);
         assertThat(client.delete(path).statusCode()).isEqualTo(404);
     }
 
@@ -204,7 +204,7 @@ class CardIT {
 
         assertThat(JSON.readTree(bia.get("/api/cards").body())).isEmpty();
         assertThat(bia.get(path).statusCode()).isEqualTo(404);
-        assertThat(bia.putJson(path, update("Invadido", "1.00", 3, 4, true)).statusCode()).isEqualTo(404);
+        assertThat(bia.putJson(path, update("Invadido", "1.00", 3, 4, true, 0)).statusCode()).isEqualTo(404);
         assertThat(bia.delete(path).statusCode()).isEqualTo(404);
         var unchanged = JSON.readTree(ana.get(path).body());
         assertThat(unchanged.get("name").asString()).isEqualTo("Da Ana");
@@ -220,7 +220,7 @@ class CardIT {
         assertThat(anonymous.get("/api/cards").statusCode()).isEqualTo(401);
         assertThat(anonymous.get(path).statusCode()).isEqualTo(401);
         assertThat(anonymous.postJson("/api/cards", card("X", "100.00", 1, 2)).statusCode()).isEqualTo(401);
-        assertThat(anonymous.putJson(path, update("X", "100.00", 1, 2, false)).statusCode()).isEqualTo(401);
+        assertThat(anonymous.putJson(path, update("X", "100.00", 1, 2, false, 0)).statusCode()).isEqualTo(401);
         assertThat(anonymous.delete(path).statusCode()).isEqualTo(401);
     }
 
@@ -241,8 +241,10 @@ class CardIT {
                 Map.of("name", name, "limit", limit, "closingDay", closingDay, "dueDay", dueDay));
     }
 
-    private static String update(String name, String limit, int closingDay, int dueDay, boolean archived) {
+    /** {@code version} is the version of the card the form loaded. */
+    private static String update(String name, String limit, int closingDay, int dueDay, boolean archived,
+            long version) {
         return JSON.writeValueAsString(Map.of("name", name, "limit", limit, "closingDay", closingDay, "dueDay",
-                dueDay, "archived", archived));
+                dueDay, "archived", archived, "version", version));
     }
 }

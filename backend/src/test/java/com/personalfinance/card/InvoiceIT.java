@@ -421,7 +421,7 @@ class InvoiceIT {
                 .isEqualTo(200);
         assertThat(availableLimits(client)).containsExactly("Nubank 4600.00", "Pequeno -50.50", "Reserva 1000.00");
         var updated = client.putJson("/api/cards/" + card, "{\"name\":\"Nubank\",\"limit\":\"6000\","
-                + "\"closingDay\":25,\"dueDay\":5,\"archived\":false}");
+                + "\"closingDay\":25,\"dueDay\":5,\"archived\":false,\"version\":" + version(client, card) + "}");
         assertThat(read(updated).get("availableLimit").asString()).isEqualTo("5600.00");
 
         assertThat(client.delete("/api/invoices/" + january + "/payment").statusCode()).isEqualTo(200);
@@ -497,8 +497,14 @@ class InvoiceIT {
 
     private static void changeDays(ApiClient client, String cardId, int closingDay, int dueDay) {
         var response = client.putJson("/api/cards/" + cardId, "{\"name\":\"Nubank\",\"limit\":\"5000.00\","
-                + "\"closingDay\":" + closingDay + ",\"dueDay\":" + dueDay + ",\"archived\":false}");
+                + "\"closingDay\":" + closingDay + ",\"dueDay\":" + dueDay + ",\"archived\":false,"
+                + "\"version\":" + version(client, cardId) + "}");
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    }
+
+    /** The current version of the card, as a form that loads it now would send. */
+    private static long version(ApiClient client, String cardId) {
+        return read(client.get("/api/cards/" + cardId)).get("version").asLong();
     }
 
     /** Each card as "name availableLimit", in the list's order. */

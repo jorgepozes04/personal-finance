@@ -15,8 +15,8 @@ import {
   type UserEvents,
 } from '../../test/renderApp'
 
-const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
-const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false }
+const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
+const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false, version: 0 }
 
 const rent: Transaction = {
   id: 't1',
@@ -27,6 +27,7 @@ const rent: Transaction = {
   status: 'PENDING',
   category: housing,
   ruleId: null,
+  version: 0,
 }
 const pay: Transaction = {
   id: 't2',
@@ -37,6 +38,7 @@ const pay: Transaction = {
   status: 'SETTLED',
   category: salary,
   ruleId: null,
+  version: 0,
 }
 
 const DECEMBER = 'GET /api/transactions?month=2026-12'

@@ -37,7 +37,10 @@ public record UpdateCardRequest(
         Integer dueDay,
 
         @NotNull(message = "Informe se o cartão está arquivado.")
-        Boolean archived) {
+        Boolean archived,
+
+        @NotNull(message = FieldMessages.VERSION)
+        Long version) {
 
     public UpdateCardRequest {
         name = name == null ? null : name.strip();

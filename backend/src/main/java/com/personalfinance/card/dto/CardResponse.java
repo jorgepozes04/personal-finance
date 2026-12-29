@@ -14,11 +14,12 @@ public record CardResponse(
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal availableLimit,
         int closingDay,
         int dueDay,
-        boolean archived) {
+        boolean archived,
+        long version) {
 
     /** {@code availableLimit} is the limit minus the installments in unpaid invoices, computed in the database. */
     public static CardResponse from(CreditCard card, BigDecimal availableLimit) {
         return new CardResponse(card.getId(), card.getName(), card.getLimit(), availableLimit, card.getClosingDay(),
-                card.getDueDay(), card.isArchived());
+                card.getDueDay(), card.isArchived(), card.getVersion());
     }
 }

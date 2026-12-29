@@ -64,6 +64,7 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
           amount: input.amount,
           dueOn: input.dueOn,
           categoryId: input.categoryId,
+          version: transaction.version,
         })
       : createTransaction(input),
   )

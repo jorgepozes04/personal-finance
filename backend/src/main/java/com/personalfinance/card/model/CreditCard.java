@@ -42,6 +42,10 @@ public class CreditCard {
     @Column(nullable = false)
     private boolean archived;
 
+    /** Grows when a value a person edits changes, so an edit made from an older version can be refused. */
+    @Column(nullable = false)
+    private long version;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
@@ -52,11 +56,22 @@ public class CreditCard {
     /** The values must already be validated: the limit is positive with at most two decimals. */
     public CreditCard(UUID userId, String name, BigDecimal limit, int closingDay, int dueDay) {
         this.userId = userId;
-        update(name, limit, closingDay, dueDay, false);
+        assign(name, limit, closingDay, dueDay, false);
     }
 
-    /** The values must already be validated: the limit is positive with at most two decimals. */
+    /**
+     * The values must already be validated: the limit is positive with at most two decimals. Increments the version
+     * when any value changes, archiving included.
+     */
     public void update(String name, BigDecimal limit, int closingDay, int dueDay, boolean archived) {
+        if (!this.name.equals(name) || this.limit.compareTo(limit) != 0 || this.closingDay != closingDay
+                || this.dueDay != dueDay || this.archived != archived) {
+            version++;
+        }
+        assign(name, limit, closingDay, dueDay, archived);
+    }
+
+    private void assign(String name, BigDecimal limit, int closingDay, int dueDay, boolean archived) {
         this.name = name;
         this.limit = limit.setScale(2);
         this.closingDay = closingDay;
@@ -100,5 +115,9 @@ public class CreditCard {
 
     public boolean isArchived() {
         return archived;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

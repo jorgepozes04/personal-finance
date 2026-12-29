@@ -606,9 +606,10 @@ class PurchaseIT {
         return read(response).get("id").asString();
     }
 
+    /** The card was just created, so its version is 0. */
     private static void archive(ApiClient client, String cardId, String name, int closingDay, int dueDay) {
         var response = client.putJson("/api/cards/" + cardId, JSON.writeValueAsString(Map.of("name", name, "limit",
-                "5000.00", "closingDay", closingDay, "dueDay", dueDay, "archived", true)));
+                "5000.00", "closingDay", closingDay, "dueDay", dueDay, "archived", true, "version", 0)));
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
     }
 
@@ -616,7 +617,7 @@ class PurchaseIT {
         var id = read(client.postJson("/api/categories",
                 "{\"name\":\"" + name + "\",\"type\":\"EXPENSE\",\"color\":\"#112233\"}")).get("id").asString();
         var archived = client.putJson("/api/categories/" + id,
-                "{\"name\":\"" + name + "\",\"color\":\"#112233\",\"archived\":true}");
+                "{\"name\":\"" + name + "\",\"color\":\"#112233\",\"archived\":true,\"version\":0}");
         assertThat(archived.statusCode()).isEqualTo(200);
         return id;
     }

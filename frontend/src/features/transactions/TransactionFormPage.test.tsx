@@ -15,10 +15,10 @@ import {
   type UserEvents,
 } from '../../test/renderApp'
 
-const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
-const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false }
-const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false }
-const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true }
+const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
+const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false, version: 0 }
+const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false, version: 0 }
+const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true, version: 0 }
 
 const rent: Transaction = {
   id: 't1',
@@ -29,6 +29,7 @@ const rent: Transaction = {
   status: 'PENDING',
   category: housing,
   ruleId: null,
+  version: 2,
 }
 
 const CATEGORIES = 'GET /api/categories'
@@ -309,7 +310,7 @@ describe('editing a transaction', () => {
     const user = await openEdit()
     await user.click(screen.getByRole('link', { name: 'Voltar aos lançamentos' }))
     const link = await screen.findByRole('link', { name: 'Aluguel' })
-    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00' })
+    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00', version: 3 })
 
     await user.click(link)
     await user.type(await screen.findByLabelText('Descrição'), ' novo')
@@ -321,6 +322,7 @@ describe('editing a transaction', () => {
       amount: '1750.00',
       dueOn: '2026-12-05',
       categoryId: 'c2',
+      version: 3,
     })
   })
 
@@ -365,7 +367,7 @@ describe('editing a transaction', () => {
 
     await waitFor(() => expect(location()).toBe('/lancamentos?mes=2026-11'))
     expect(bodiesOf(SAVE)).toEqual([
-      { description: 'Aluguel', amount: '1600.50', dueOn: '2026-11-30', categoryId: 'c2' },
+      { description: 'Aluguel', amount: '1600.50', dueOn: '2026-11-30', categoryId: 'c2', version: 2 },
     ])
   })
 

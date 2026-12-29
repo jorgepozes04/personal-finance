@@ -19,6 +19,7 @@ import com.personalfinance.shared.database.Constraints;
 import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
+import com.personalfinance.shared.exception.StaleVersionException;
 
 @Service
 public class CategoryService {
@@ -51,6 +52,7 @@ public class CategoryService {
     public Category update(UUID userId, UUID id, UpdateCategoryRequest request) {
         var category = categories.findForUpdateByIdAndUserId(id, userId)
                 .orElseThrow(() -> new NotFoundException(NOT_FOUND));
+        StaleVersionException.check(category.getVersion(), request.version());
         category.update(request.name(), request.color(), request.archived());
         return save(category);
     }

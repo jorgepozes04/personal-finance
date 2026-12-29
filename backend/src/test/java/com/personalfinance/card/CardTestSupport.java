@@ -24,9 +24,11 @@ final class CardTestSupport {
         return read(response).get("id").asString();
     }
 
+    /** Edits from the current version of the card. */
     static void archive(ApiClient client, String cardId, String name, String limit, int closingDay, int dueDay) {
+        var version = read(client.get("/api/cards/" + cardId)).get("version").asLong();
         var response = client.putJson("/api/cards/" + cardId, JSON.writeValueAsString(Map.of("name", name, "limit",
-                limit, "closingDay", closingDay, "dueDay", dueDay, "archived", true)));
+                limit, "closingDay", closingDay, "dueDay", dueDay, "archived", true, "version", version)));
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
     }
 

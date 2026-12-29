@@ -351,14 +351,17 @@ class RecurringRuleUpdateIT {
         return read(response);
     }
 
+    /** Edits from the current version: editing the rule may have changed it. */
     private void adjust(String month) {
-        assertThat(client.putJson("/api/transactions/" + occurrenceId(month),
-                TransactionTestSupport.body("Ajustado", "\"99\"", month + "-20", housing)).statusCode()).isEqualTo(200);
+        var id = occurrenceId(month);
+        assertThat(client.putJson("/api/transactions/" + id, TransactionTestSupport.edit("Ajustado", "\"99\"",
+                month + "-20", housing, TransactionTestSupport.version(client, id))).statusCode()).isEqualTo(200);
     }
 
     private void archive(String name, String id) {
         assertThat(client.putJson("/api/categories/" + id,
-                "{\"name\":\"" + name + "\",\"color\":\"#112233\",\"archived\":true}").statusCode()).isEqualTo(200);
+                "{\"name\":\"" + name + "\",\"color\":\"#112233\",\"archived\":true,\"version\":0}").statusCode())
+                .isEqualTo(200);
     }
 
     private UUID occurrenceId(String month) {

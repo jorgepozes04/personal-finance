@@ -37,6 +37,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    /** More specific than {@link ConflictException}, so it wins for this subclass. */
+    @ExceptionHandler(StaleVersionException.class)
+    ProblemDetail handleStaleVersion(StaleVersionException e) {
+        var problem = handleConflict(e);
+        problem.setProperty("code", StaleVersionException.CODE);
+        return problem;
+    }
+
     /** A lock wait that timed out, a deadlock, or a row that changed or disappeared before it was written. */
     @ExceptionHandler({PessimisticLockingFailureException.class, ObjectOptimisticLockingFailureException.class})
     ProblemDetail handleConcurrentChange(RuntimeException e) {

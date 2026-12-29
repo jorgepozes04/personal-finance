@@ -13,8 +13,8 @@ import {
   type UserEvents,
 } from '../../test/renderApp'
 
-const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false }
-const food: Category = { id: 'c3', name: 'Alimentação', type: 'EXPENSE', color: '#16a34a', archived: false }
+const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false, version: 0 }
+const food: Category = { id: 'c3', name: 'Alimentação', type: 'EXPENSE', color: '#16a34a', archived: false, version: 0 }
 
 const open: InvoiceDetail = {
   id: 'i1',

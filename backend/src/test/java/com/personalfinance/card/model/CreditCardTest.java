@@ -53,6 +53,36 @@ class CreditCardTest {
                 .isEqualTo(LocalDate.of(2027, 1, 5));
     }
 
+    @Test
+    void startsAtVersionZero() {
+        assertThat(card(25, 5).getVersion()).isZero();
+    }
+
+    @Test
+    void eachChangedValueIncrementsTheVersionOnce() {
+        var card = card(25, 5);
+
+        card.update("Outro", new BigDecimal("1000"), 25, 5, false);
+        assertThat(card.getVersion()).isEqualTo(1);
+        card.update("Outro", new BigDecimal("2000"), 25, 5, false);
+        assertThat(card.getVersion()).isEqualTo(2);
+        card.update("Outro", new BigDecimal("2000"), 24, 5, false);
+        assertThat(card.getVersion()).isEqualTo(3);
+        card.update("Outro", new BigDecimal("2000"), 24, 6, false);
+        assertThat(card.getVersion()).isEqualTo(4);
+        card.update("Outro", new BigDecimal("2000"), 24, 6, true);
+        assertThat(card.getVersion()).isEqualTo(5);
+    }
+
+    @Test
+    void theSameValuesKeepTheVersion() {
+        var card = card(25, 5);
+
+        card.update("Cartão", new BigDecimal("1000"), 25, 5, false);
+
+        assertThat(card.getVersion()).isZero();
+    }
+
     private static CreditCard card(int closingDay, int dueDay) {
         return new CreditCard(UUID.randomUUID(), "Cartão", new BigDecimal("1000.00"), closingDay, dueDay);
     }

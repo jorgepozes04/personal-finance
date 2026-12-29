@@ -99,7 +99,7 @@ class CategoryExpenseIT {
         var leisure = categoryId(client, "Lazer");
         create(client, "Cinema", "40.00", "2027-01-10", leisure);
         var update = client.putJson("/api/categories/" + leisure, JSON.writeValueAsString(
-                Map.of("name", "Lazer", "color", "#db2777", "archived", true)));
+                Map.of("name", "Lazer", "color", "#db2777", "archived", true, "version", 0)));
         assertThat(update.statusCode()).as(update.body()).isEqualTo(200);
 
         assertThat(names(categories(client, "2027-01"))).isEqualTo("Lazer");

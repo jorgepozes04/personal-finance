@@ -61,6 +61,10 @@ public class RecurringRule {
     @Column(name = "ends_on")
     private LocalDate endsOn;
 
+    /** The version of the values a person edits. */
+    @Column(nullable = false)
+    private long version;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
@@ -126,5 +130,9 @@ public class RecurringRule {
 
     public LocalDate getEndsOn() {
         return endsOn;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

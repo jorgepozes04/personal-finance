@@ -188,7 +188,8 @@ class RecurringRuleIT {
     void anArchivedCategoryIsRefused() throws Exception {
         var client = ApiClient.loggedIn(port);
         var category = categoryId(client, "Moradia");
-        client.putJson("/api/categories/" + category, "{\"name\":\"Moradia\",\"color\":\"#112233\",\"archived\":true}");
+        client.putJson("/api/categories/" + category,
+                "{\"name\":\"Moradia\",\"color\":\"#112233\",\"archived\":true,\"version\":0}");
 
         var response = client.postJson(RULES, body("Aluguel", "10", 5, category, "2026-12-21", null));
 

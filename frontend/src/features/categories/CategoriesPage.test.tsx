@@ -15,10 +15,10 @@ import {
   type UserEvents,
 } from '../../test/renderApp'
 
-const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
-const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false }
-const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false }
-const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true }
+const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
+const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false, version: 4 }
+const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false, version: 0 }
+const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true, version: 5 }
 
 const LIST = 'GET /api/categories'
 
@@ -147,7 +147,7 @@ describe('category list', () => {
 describe('creating', () => {
   it('sends name, type and color, clears the name and lists the new category', async () => {
     const user = await openPage([salary])
-    const created: Category = { id: 'c9', name: 'Lazer', type: 'EXPENSE', color: '#123456', archived: false }
+    const created: Category = { id: 'c9', name: 'Lazer', type: 'EXPENSE', color: '#123456', archived: false, version: 0 }
     routes['POST /api/categories'] = () => {
       serves([salary, created])
       return Response.json(created, { status: 201 })
@@ -221,7 +221,7 @@ describe('editing', () => {
     await user.click(within(form).getByRole('button', { name: 'Salvar' }))
 
     expect(await screen.findByText('Casa')).toBeInTheDocument()
-    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Casa', color: '#2563eb', archived: false }])
+    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Casa', color: '#2563eb', archived: false, version: 4 }])
     await waitFor(() => expect(screen.getByRole('button', { name: 'Editar Casa' })).toHaveFocus())
   })
 
@@ -260,7 +260,7 @@ describe('archiving and restoring', () => {
     await user.click(screen.getByRole('button', { name: 'Arquivar Moradia' }))
 
     await waitFor(() => expect(namesIn('Saídas')).toEqual(['Mercado']))
-    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Moradia', color: '#2563eb', archived: true }])
+    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Moradia', color: '#2563eb', archived: true, version: 4 }])
     await openArchived(user)
     expect(within(section('Arquivadas')).getByText('Moradia')).toBeInTheDocument()
     expect(screen.getByText(/^Arquivadas/)).toHaveFocus()
@@ -277,7 +277,7 @@ describe('archiving and restoring', () => {
     await user.click(screen.getByRole('button', { name: 'Restaurar Presentes' }))
 
     await waitFor(() => expect(namesIn('Saídas')).toEqual(['Moradia', 'Mercado', 'Presentes']))
-    expect(bodiesOf('PUT /api/categories/c4')).toEqual([{ name: 'Presentes', color: '#db2777', archived: false }])
+    expect(bodiesOf('PUT /api/categories/c4')).toEqual([{ name: 'Presentes', color: '#db2777', archived: false, version: 5 }])
     expect(screen.getByRole('button', { name: 'Editar Presentes' })).toHaveFocus()
   })
 

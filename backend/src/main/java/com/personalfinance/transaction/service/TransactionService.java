@@ -14,6 +14,7 @@ import com.personalfinance.category.service.CategoryService;
 import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
+import com.personalfinance.shared.exception.StaleVersionException;
 import com.personalfinance.shared.validation.FieldMessages;
 import com.personalfinance.transaction.dto.CreateTransactionRequest;
 import com.personalfinance.transaction.dto.UpdateTransactionRequest;
@@ -57,6 +58,7 @@ public class TransactionService {
     @Transactional
     public Transaction update(UUID userId, UUID id, UpdateTransactionRequest request) {
         var transaction = findForUpdate(userId, id);
+        StaleVersionException.check(transaction.getVersion(), request.version());
         var category = categories.requireUsable(userId, request.categoryId(), transaction.getCategory());
         transaction.update(category, request.description(), request.amount(), request.dueOn());
         return transactions.saveAndFlush(transaction);

@@ -22,6 +22,7 @@ const visa: Card = {
   closingDay: 25,
   dueDay: 5,
   archived: false,
+  version: 3,
 }
 
 const CREATE = 'POST /api/cards'
@@ -206,7 +207,7 @@ describe('editing a card', () => {
 
     await waitFor(() => expect(location()).toBe('/cartoes'))
     expect(bodiesOf(SAVE)).toEqual([
-      { name: 'Visa', limit: '5000.00', closingDay: 25, dueDay: 5, archived: true },
+      { name: 'Visa', limit: '5000.00', closingDay: 25, dueDay: 5, archived: true, version: 3 },
     ])
   })
 

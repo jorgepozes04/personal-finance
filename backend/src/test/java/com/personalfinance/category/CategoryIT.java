@@ -67,7 +67,7 @@ class CategoryIT {
         var id = json.get("id").asString();
         assertThat(find(client, id).get("name").asString()).isEqualTo("Pets");
 
-        var updated = client.putJson("/api/categories/" + id, update("Animais", "#112233", true));
+        var updated = client.putJson("/api/categories/" + id, update("Animais", "#112233", true, 0));
 
         assertThat(updated.statusCode()).isEqualTo(200);
         var after = find(client, id);
@@ -76,7 +76,7 @@ class CategoryIT {
         assertThat(after.get("archived").asBoolean()).isTrue();
         assertThat(after.get("type").asString()).isEqualTo("EXPENSE");
 
-        var restored = client.putJson("/api/categories/" + id, update("Animais", "#112233", false));
+        var restored = client.putJson("/api/categories/" + id, update("Animais", "#112233", false, 1));
 
         assertThat(restored.statusCode()).isEqualTo(200);
         assertThat(find(client, id).get("archived").asBoolean()).isFalse();
@@ -111,7 +111,7 @@ class CategoryIT {
         var client = ApiClient.loggedIn(port);
         var id = JSON.readTree(client.postJson("/api/categories", category("Antiga", "EXPENSE", "#112233")).body())
                 .get("id").asString();
-        client.putJson("/api/categories/" + id, update("Antiga", "#112233", true));
+        client.putJson("/api/categories/" + id, update("Antiga", "#112233", true, 0));
 
         var response = client.postJson("/api/categories", category("antiga", "EXPENSE", "#112233"));
 
@@ -125,8 +125,8 @@ class CategoryIT {
         var id = JSON.readTree(client.postJson("/api/categories", category("Feira", "EXPENSE", "#112233")).body())
                 .get("id").asString();
 
-        var conflict = client.putJson("/api/categories/" + id, update("MERCADO", "#112233", false));
-        var sameCase = client.putJson("/api/categories/" + id, update("FEIRA", "#112233", false));
+        var conflict = client.putJson("/api/categories/" + id, update("MERCADO", "#112233", false, 0));
+        var sameCase = client.putJson("/api/categories/" + id, update("FEIRA", "#112233", false, 0));
 
         assertThat(conflict.statusCode()).isEqualTo(409);
         assertThat(JSON.readTree(conflict.body()).get("detail").asString())
@@ -171,12 +171,12 @@ class CategoryIT {
                 .get("id").asString();
         var path = "/api/categories/" + id;
 
-        assertError(client.putJson(path, update("", "#112233", false)), "name", "Informe um nome.");
-        assertError(client.putJson(path, update("a".repeat(61), "#112233", false)), "name",
+        assertError(client.putJson(path, update("", "#112233", false, 0)), "name", "Informe um nome.");
+        assertError(client.putJson(path, update("a".repeat(61), "#112233", false, 0)), "name",
                 "O nome deve ter no máximo 60 caracteres.");
-        assertError(client.putJson(path, update("Ok\u0000", "#112233", false)), "name",
+        assertError(client.putJson(path, update("Ok\u0000", "#112233", false, 0)), "name",
                 "Remova os caracteres inválidos.");
-        assertError(client.putJson(path, update("Ok", "azul", false)), "color", "Escolha uma cor.");
+        assertError(client.putJson(path, update("Ok", "azul", false, 0)), "color", "Escolha uma cor.");
         assertError(client.putJson(path, "{\"name\":\"Ok\",\"color\":\"#112233\"}"), "archived",
                 "Informe se a categoria está arquivada.");
         assertThat(client.putJson(path, "{\"name\":").statusCode()).isEqualTo(400);
@@ -187,7 +187,8 @@ class CategoryIT {
     void unknownCategoryAnswers404() throws Exception {
         var client = ApiClient.loggedIn(port);
 
-        var response = client.putJson("/api/categories/" + java.util.UUID.randomUUID(), update("X", "#112233", false));
+        var response = client.putJson("/api/categories/" + java.util.UUID.randomUUID(),
+                update("X", "#112233", false, 0));
 
         assertThat(response.statusCode()).isEqualTo(404);
         assertThat(JSON.readTree(response.body()).get("detail").asString()).isEqualTo("Categoria não encontrada.");
@@ -201,7 +202,7 @@ class CategoryIT {
                 .get("id").asString();
 
         var biaList = JSON.readTree(bia.get("/api/categories").body());
-        var update = bia.putJson("/api/categories/" + id, update("Invadida", "#ffffff", true));
+        var update = bia.putJson("/api/categories/" + id, update("Invadida", "#ffffff", true, 0));
 
         assertThat(biaList).hasSize(9);
         assertThat(names(biaList)).doesNotContain("Só da Ana");
@@ -221,7 +222,7 @@ class CategoryIT {
         assertThat(anonymous.get("/api/categories").statusCode()).isEqualTo(401);
         assertThat(anonymous.postJson("/api/categories", category("X", "EXPENSE", "#112233")).statusCode())
                 .isEqualTo(401);
-        assertThat(anonymous.putJson("/api/categories/" + java.util.UUID.randomUUID(), update("X", "#112233", false))
+        assertThat(anonymous.putJson("/api/categories/" + java.util.UUID.randomUUID(), update("X", "#112233", false, 0))
                 .statusCode()).isEqualTo(401);
     }
 
@@ -251,7 +252,8 @@ class CategoryIT {
         return JSON.writeValueAsString(Map.of("name", name, "type", type, "color", color));
     }
 
-    private static String update(String name, String color, boolean archived) {
-        return JSON.writeValueAsString(Map.of("name", name, "color", color, "archived", archived));
+    /** {@code version} is the version of the category the form loaded. */
+    private static String update(String name, String color, boolean archived, long version) {
+        return JSON.writeValueAsString(Map.of("name", name, "color", color, "archived", archived, "version", version));
     }
 }

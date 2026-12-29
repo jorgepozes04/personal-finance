@@ -68,6 +68,10 @@ public class CardPurchase {
     @Column(name = "purchased_on", nullable = false)
     private LocalDate purchasedOn;
 
+    /** The version of the values a person edits. */
+    @Column(nullable = false)
+    private long version;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
@@ -154,5 +158,9 @@ public class CardPurchase {
     /** By number. */
     public List<Installment> getInstallments() {
         return Collections.unmodifiableList(installments);
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

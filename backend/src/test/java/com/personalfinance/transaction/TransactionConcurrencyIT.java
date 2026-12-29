@@ -1,9 +1,9 @@
 package com.personalfinance.transaction;
 
 import static com.personalfinance.RowLock.awaitWaiters;
-import static com.personalfinance.transaction.TransactionTestSupport.body;
 import static com.personalfinance.transaction.TransactionTestSupport.categoryId;
 import static com.personalfinance.transaction.TransactionTestSupport.create;
+import static com.personalfinance.transaction.TransactionTestSupport.edit;
 import static com.personalfinance.transaction.TransactionTestSupport.get;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,8 +54,8 @@ class TransactionConcurrencyIT {
         var id = create(client, "Antes", "10", "2026-12-05", category).get("id").asString();
         var executor = Executors.newCachedThreadPool();
         try (var lock = new RowLock(dataSource, "transactions", id)) {
-            Future<HttpResponse<String>> update = executor.submit(
-                    () -> client.putJson("/api/transactions/" + id, body("Depois", "\"20\"", "2026-12-06", category)));
+            Future<HttpResponse<String>> update = executor.submit(() -> client.putJson("/api/transactions/" + id,
+                    edit("Depois", "\"20\"", "2026-12-06", category, 0)));
             awaitWaiters(jdbcTemplate, "transactions", 1);
             lock.execute("UPDATE transactions SET status = 'SETTLED', settled_on = DATE '2026-12-04' WHERE id = ?::uuid");
             lock.commit();

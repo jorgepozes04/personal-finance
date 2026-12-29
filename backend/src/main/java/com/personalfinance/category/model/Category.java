@@ -42,6 +42,10 @@ public class Category {
     @Column(nullable = false)
     private boolean archived;
 
+    /** Grows when a value a person edits changes, so an edit made from an older version can be refused. */
+    @Column(nullable = false)
+    private long version;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
@@ -56,7 +60,11 @@ public class Category {
         this.color = color;
     }
 
+    /** Increments the version when any value changes, archiving included. */
     public void update(String name, String color, boolean archived) {
+        if (!this.name.equals(name) || !this.color.equals(color) || this.archived != archived) {
+            version++;
+        }
         this.name = name;
         this.color = color;
         this.archived = archived;
@@ -84,5 +92,9 @@ public class Category {
 
     public boolean isArchived() {
         return archived;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }
