@@ -4,7 +4,29 @@
 
 Aplicação web de controle financeiro pessoal: entradas, saídas, despesas fixas, cartão de crédito com parcelas e dashboards.
 
-**Situação:** em desenvolvimento. A fundação, o acesso, os lançamentos, os fixos, os cartões e o dashboard estão prontos: API, banco, CI, cadastro, login, categorias, lançamentos de entradas e saídas, lançamentos fixos e cartão de crédito com faturas e o dashboard da página inicial. A próxima etapa é a versão 1.0: dados de demonstração, testes de ponta a ponta e imagens Docker.
+**Situação:** versão 1.0. Você registra entradas, saídas, lançamentos fixos e compras parceladas no cartão,
+e acompanha vencimentos, resultado do mês e despesas por categoria.
+
+## Telas
+
+As imagens mostram a conta de demonstração, com dados fictícios.
+
+![Página inicial com vencimentos, resumo do mês, gráfico dos últimos 12 meses e despesas por categoria](docs/screenshots/inicio.png)
+
+| Lançamentos do mês | Fixos |
+| --- | --- |
+| ![Lançamentos de um mês, com vencimento, situação e botão para desfazer](docs/screenshots/lancamentos.png) | ![Lista de lançamentos fixos](docs/screenshots/fixos.png) |
+
+| Cartão | Fatura |
+| --- | --- |
+| ![Cartão com limite disponível e lista de faturas](docs/screenshots/cartao.png) | ![Fatura fechada com as parcelas de cada compra](docs/screenshots/fatura.png) |
+
+<table>
+  <tr>
+    <td width="280"><img src="docs/screenshots/inicio-celular.png" width="260" alt="Página inicial em um celular"></td>
+    <td>No celular, a mesma aplicação se ajusta à largura da tela: o menu quebra em linhas e os quadros do resumo ficam um embaixo do outro.</td>
+  </tr>
+</table>
 
 ## Tecnologias
 
@@ -15,16 +37,40 @@ Aplicação web de controle financeiro pessoal: entradas, saídas, despesas fixa
 
 ## Como executar
 
-Você precisa de Java 21, Node.js 26 e Docker em execução.
-
 ```bash
 git clone https://github.com/jorgepozes04/personal-finance.git
 cd personal-finance
 cp .env.example .env
-docker compose up -d --wait
 ```
 
 Antes de subir o banco pela primeira vez, troque `POSTGRES_USER` e `POSTGRES_PASSWORD` no `.env`. O Docker Compose e a API leem as credenciais de lá, e o `.env` nunca é versionado. Elas só valem na criação do banco: para trocá-las depois, altere a senha dentro do PostgreSQL ou recrie o volume, o que apaga os dados.
+
+### Com Docker
+
+Você só precisa do Git e do Docker em execução. Para começar com dados de exemplo, defina `DEMO_DATA=true` no `.env`. Depois:
+
+```bash
+docker compose --profile app up -d --build --wait
+```
+
+Abra http://localhost:8000 e crie a sua conta. Se a porta 8000 estiver ocupada, altere `APP_PORT` no `.env`.
+
+Com `DEMO_DATA=true`, você também pode entrar na conta de demonstração, com seis meses de dados fictícios até o dia em que ela foi criada:
+
+- **E-mail:** `demo@example.com`
+- **Senha:** `demonstracao`
+
+A senha é pública, então use essa conta somente para demonstração local. Depois de criada, ela continua no banco mesmo que você volte `DEMO_DATA` para `false`.
+
+Os contêineres não reiniciam sozinhos: depois de religar o computador, rode o mesmo comando. Para parar, use `docker compose --profile app down`, que mantém os dados.
+
+### Para desenvolver
+
+Você precisa de Java 21, Node.js 26 e Docker em execução. Suba apenas o banco:
+
+```bash
+docker compose up -d --wait
+```
 
 Em um terminal, inicie a API:
 
@@ -41,7 +87,7 @@ npm ci
 npm run dev
 ```
 
-Abra http://localhost:5173. Você verá a tela de login, com o aviso "Servidor online" e o link "Criar conta". Cadastre-se para entrar; a página inicial mostra uma saudação com o seu nome. As sessões ficam em memória, então reiniciar a API encerra o login.
+Abra http://localhost:5173. Você verá a tela de login, com o aviso "Servidor online" e o link "Criar conta". Cadastre-se para entrar; a página inicial mostra uma saudação com o seu nome. As sessões ficam em memória, então reiniciar a API encerra o login. `DEMO_DATA=true` no `.env` também vale aqui.
 
 No PowerShell, use `.\mvnw.cmd` no lugar de `./mvnw`. Se o PowerShell bloquear o `npm`, use `npm.cmd`.
 
@@ -95,11 +141,25 @@ cd frontend
 npm run api:types
 ```
 
+Os testes de ponta a ponta usam um navegador contra a aplicação completa, então suba-a antes [com Docker](#com-docker). Cada execução cadastra uma conta nova no banco.
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npm test
+```
+
+`npm run unit` testa o cálculo das datas do fluxo e não precisa da aplicação no ar. Se ela estiver em outro endereço, defina `E2E_BASE_URL` (o padrão é `http://127.0.0.1:8000`); para usar um navegador já instalado, defina `E2E_CHANNEL`, por exemplo `msedge` ou `chrome`, e pule o `playwright install`.
+
+Para refazer as imagens deste README, suba a aplicação com `DEMO_DATA=true` e rode `npm run screenshots` em `e2e/`.
+
 ## Estrutura
 
 ```
 backend/    API Spring Boot e migrações do banco
 frontend/   aplicação React
+e2e/        testes de ponta a ponta e imagens do README (Playwright)
 docs/       design do projeto, planos e decisões de arquitetura
 ```
 
@@ -118,6 +178,7 @@ card/          cartões, compras parceladas e faturas
   model/       entidades e enums
   dto/         dados que entram e saem pela API
   validation/  validações próprias da funcionalidade
+demo/          dados da conta de demonstração
 shared/        configuração, banco, erros e validações comuns
 ```
 
@@ -139,9 +200,19 @@ lib/           datas, dinheiro e utilitários
 - [x] Etapa 3: lançamentos fixos
 - [x] Etapa 4: cartão de crédito e faturas
 - [x] Etapa 5: dashboard
-- [ ] Etapa 6: versão 1.0
+- [x] Etapa 6: versão 1.0
 
 O detalhamento está no [design do projeto](docs/superpowers/specs/2026-12-17-personal-finance-design.md), nas [decisões de arquitetura](docs/adr) e nas [issues](https://github.com/jorgepozes04/personal-finance/issues).
+
+## Próximos passos
+
+Ficaram para depois da versão 1.0:
+
+- contas e saldo bancário, orçamentos e metas, importação OFX/CSV;
+- recuperação de senha por e-mail, obrigatória antes de abrir o cadastro na nuvem;
+- estornos e pagamento parcial de fatura;
+- assinaturas automáticas no cartão (por enquanto, lança-se uma compra por mês);
+- deploy na nuvem.
 
 ## Licença
 

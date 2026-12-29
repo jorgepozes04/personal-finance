@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
+    "screenshots": "node scripts/screenshots.ts",
     "unit": "node --test dates.test.ts"
   },
   "devDependencies": {
