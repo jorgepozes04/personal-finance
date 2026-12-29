@@ -35,10 +35,7 @@ public class OpenApiTestConfiguration {
 
     @Bean
     OpenApiCustomizer contractCustomizer() {
-        return openApi -> {
-            openApi.setServers(null);
-            openApi.getComponents().getSchemas().forEach(OpenApiTestConfiguration::shape);
-        };
+        return openApi -> openApi.getComponents().getSchemas().forEach(OpenApiTestConfiguration::shape);
     }
 
     @SuppressWarnings({ "rawtypes", "unchecked" })
