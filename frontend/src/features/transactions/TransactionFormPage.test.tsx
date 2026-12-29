@@ -13,6 +13,8 @@ import {
   routes,
   status,
   type UserEvents,
+  STALE_MESSAGE,
+  staleVersion,
 } from '../../test/renderApp'
 
 const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
@@ -497,5 +499,59 @@ describe('editing a transaction', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
     expect(await screen.findByLabelText('Descrição')).toHaveValue('Aluguel')
+  })
+})
+
+describe('a record that changed elsewhere', () => {
+  it('keeps what was typed on a stale version', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...rent, description: 'Aluguel da casa', amount: '1750.00', version: 1 })
+
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
+    expect(countOf(ONE)).toBe(2)
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel novo')
+    expect(screen.getByLabelText('Valor')).toHaveValue('1.500,00')
+  })
+
+  it('reloads the current version on request', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit({ ...rent, version: 0 })
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    routes[ONE] = () => Response.json({ ...rent, description: 'Aluguel da casa', amount: '1750.00', version: 1 })
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Valor')).toHaveValue('1.750,00'))
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel da casa')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    expect(bodiesOf(SAVE)).toHaveLength(2)
+    expect(bodiesOf(SAVE)[1]).toMatchObject({ version: 1 })
+  })
+})
+
+describe('a reload that fails', () => {
+  it('keeps the form and what was typed', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit()
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByText(STALE_MESSAGE)
+    routes[ONE] = status(502)
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+    await waitFor(() => expect(queryClient.getQueryState(['transaction', 't1'])?.status).toBe('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel novo')
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeInTheDocument()
   })
 })

@@ -2,7 +2,7 @@ import { useId, useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import type { Category } from '../../api/categories'
-import { ApiError, isNotFound } from '../../api/client'
+import { ApiError, isNotFound, isStaleVersion } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import {
   createTransaction,
@@ -15,6 +15,7 @@ import { AmountField } from '../../components/AmountField'
 import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
+import { StaleVersionNotice } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { currentMonth, INVALID_DATE, parseDate, today } from '../../lib/dates'
 import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
@@ -46,7 +47,7 @@ function DeleteTransaction({ transaction }: { transaction: Transaction }) {
   )
 }
 
-function TransactionForm({ transaction }: { transaction?: Transaction }) {
+function TransactionForm({ transaction, onReload }: { transaction?: Transaction; onReload?: () => void }) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const checkboxId = useId()
@@ -57,17 +58,17 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
   const [amountError, setAmountError] = useState<string>()
   const [dueOnError, setDueOnError] = useState<string>()
   const [settledOnError, setSettledOnError] = useState<string>()
-  // The version the form opened: a background refresh changes the prop but not the fields, so the save must not
-  // claim the newer version.
-  const [loadedVersion] = useState(transaction?.version)
+  // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
+  // must stay the opened ones until a reload is asked for.
+  const [loaded] = useState(transaction)
   const save = useTransactionMutation((input: CreateTransactionInput) =>
-    transaction && loadedVersion !== undefined
+    transaction && loaded
       ? updateTransaction(transaction.id, {
           description: input.description,
           amount: input.amount,
           dueOn: input.dueOn,
           categoryId: input.categoryId,
-          version: loadedVersion,
+          version: loaded.version,
         })
       : createTransaction(input),
   )
@@ -132,26 +133,30 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
-        {general && <p role="alert" className="text-red-700">{general}</p>}
+        {onReload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} onReload={onReload} />
+        ) : (
+          general && <p role="alert" className="text-red-700">{general}</p>
+        )}
         <TypeChoice value={kind} onChange={handleKind} />
         <FormField
           label="Descrição"
           name="description"
           autoComplete="off"
-          defaultValue={transaction?.description}
+          defaultValue={loaded?.description}
           error={fieldErrors.description}
         />
         <AmountField
           label="Valor"
           name="amount"
-          amount={transaction?.amount}
+          amount={loaded?.amount}
           error={fieldErrors.amount ?? amountError}
           onEdit={() => setAmountError(undefined)}
         />
         <DateField
           label="Vencimento"
           name="dueOn"
-          date={transaction?.dueOn ?? today()}
+          date={loaded?.dueOn ?? today()}
           error={dueOnError ?? fieldErrors.dueOn}
           onEdit={() => setDueOnError(undefined)}
         />
@@ -199,8 +204,16 @@ function TransactionForm({ transaction }: { transaction?: Transaction }) {
 function EditTransaction({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useTransaction(id)
 
+  const [reloads, setReloads] = useState(0)
+
+  // A failed reload keeps the form, and what was typed in it.
+  async function reload() {
+    const { isSuccess } = await refetch()
+    if (isSuccess) setReloads((count) => count + 1)
+  }
+
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
-  if (data) return <TransactionForm key={data.id} transaction={data} />
+  if (data) return <TransactionForm key={`${data.id}-${reloads}`} transaction={data} onReload={() => void reload()} />
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (

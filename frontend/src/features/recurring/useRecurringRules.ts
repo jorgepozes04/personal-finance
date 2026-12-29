@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isNotFound } from '../../api/client'
+import { isNotFound, isStaleVersion } from '../../api/client'
 import { fetchRecurringRule, fetchRecurringRules } from '../../api/recurringRules'
 
 // Saving or deleting a rule also creates, changes or removes its transactions.
@@ -28,7 +28,7 @@ export function useRecurringRuleMutation<TInput>(save: (input: TInput) => Promis
   return useMutation({
     mutationFn: save,
     onSuccess: refresh,
-    // A 404 means the rule is already gone, so what is on screen is outdated.
-    onError: (error) => (isNotFound(error) ? refresh() : undefined),
+    // A 404 means the rule is already gone and a stale version that it changed, so what is on screen is outdated.
+    onError: (error) => (isNotFound(error) || isStaleVersion(error) ? refresh() : undefined),
   })
 }

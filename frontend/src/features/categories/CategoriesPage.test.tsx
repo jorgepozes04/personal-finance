@@ -13,6 +13,8 @@ import {
   routes,
   status,
   type UserEvents,
+  STALE_MESSAGE,
+  staleVersion,
 } from '../../test/renderApp'
 
 const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
@@ -368,5 +370,60 @@ it('invalidates transactions and recurring rules after a category changes', asyn
     expect(queryClient.getQueryState(['transaction', 't1'])?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(['recurring-rules'])?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(['recurring-rule', 'r1'])?.isInvalidated).toBe(true)
+  })
+})
+
+describe('a category that changed elsewhere', () => {
+  const SAVE = 'PUT /api/categories/c2'
+  const changed: Category = { ...housing, name: 'Casa', color: '#000000', version: 1 }
+
+  async function saveStale(version: number) {
+    const current = { ...housing, version }
+    const user = await openPage([salary, current, food, gifts])
+    routes[SAVE] = staleVersion
+    await user.click(screen.getByRole('button', { name: 'Editar Moradia' }))
+    serves([salary, changed, food, gifts])
+    await user.type(screen.getByLabelText('Nome', { selector: 'li input' }), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    return user
+  }
+
+  const editForm = () => within(section('Saídas')).getByRole('form')
+
+  it('keeps what was typed on a stale version', async () => {
+    await saveStale(4)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
+    expect(countOf(LIST)).toBe(2)
+    expect(within(editForm()).getByLabelText('Nome')).toHaveValue('Moradia novo')
+    expect(within(editForm()).getByLabelText('Cor')).toHaveValue('#2563eb')
+  })
+
+  it('reloads the current version on request', async () => {
+    const user = await saveStale(0)
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+
+    await waitFor(() => expect(within(editForm()).getByLabelText('Nome')).toHaveValue('Casa'))
+    expect(within(editForm()).getByLabelText('Cor')).toHaveValue('#000000')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    expect(bodiesOf(SAVE)).toHaveLength(2)
+    expect(bodiesOf(SAVE)[1]).toMatchObject({ name: 'Casa', version: 1 })
+  })
+
+  it('shows the message and refreshes when archiving with a stale version', async () => {
+    const user = await openPage()
+    routes[SAVE] = staleVersion
+    serves([salary, changed, food, gifts])
+
+    await user.click(screen.getByRole('button', { name: 'Arquivar Moradia' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(await screen.findByRole('button', { name: 'Arquivar Casa' })).toBeEnabled()
+    expect(countOf(LIST)).toBe(2)
   })
 })

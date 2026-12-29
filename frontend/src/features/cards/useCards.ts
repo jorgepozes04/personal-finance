@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isNotFound } from '../../api/client'
+import { isNotFound, isStaleVersion } from '../../api/client'
 import { fetchCard, fetchCards } from '../../api/cards'
 
 const STALE_AFTER_CHANGE = [['cards'], ['card']]
@@ -27,7 +27,7 @@ export function useCardMutation<TInput>(save: (input: TInput) => Promise<unknown
   return useMutation({
     mutationFn: save,
     onSuccess: refresh,
-    // A 404 means the card is already gone, so what is on screen is outdated.
-    onError: (error) => (isNotFound(error) ? refresh() : undefined),
+    // A 404 means the card is already gone and a stale version that it changed, so what is on screen is outdated.
+    onError: (error) => (isNotFound(error) || isStaleVersion(error) ? refresh() : undefined),
   })
 }

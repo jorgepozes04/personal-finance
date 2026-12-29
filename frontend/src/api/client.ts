@@ -7,18 +7,25 @@ export class ApiError extends Error {
   status: number
   detail?: string
   fieldErrors: Record<string, string>
+  code?: string
 
-  constructor(status: number, detail?: string, fieldErrors: Record<string, string> = {}) {
+  constructor(status: number, detail?: string, fieldErrors: Record<string, string> = {}, code?: string) {
     super(detail ?? `Request failed with status ${status}`)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
     this.fieldErrors = fieldErrors
+    this.code = code
   }
 }
 
 export function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
+}
+
+// The record was saved elsewhere after the form loaded it.
+export function isStaleVersion(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && error.code === 'STALE_VERSION'
 }
 
 function readXsrfToken(): string | undefined {
@@ -58,7 +65,8 @@ function toApiError(status: number, body: unknown): ApiError {
       if (typeof message === 'string') fieldErrors[field] = message
     }
   }
-  return new ApiError(status, detail, fieldErrors)
+  const code = typeof problem.code === 'string' ? problem.code : undefined
+  return new ApiError(status, detail, fieldErrors, code)
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {

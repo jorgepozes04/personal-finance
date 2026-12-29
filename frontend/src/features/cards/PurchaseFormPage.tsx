@@ -2,7 +2,7 @@ import { useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import type { Card } from '../../api/cards'
-import { ApiError, isNotFound } from '../../api/client'
+import { ApiError, isNotFound, isStaleVersion } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import { createPurchase, deletePurchase, updatePurchase, type Purchase, type PurchaseInput } from '../../api/purchases'
 import { AmountField } from '../../components/AmountField'
@@ -10,6 +10,7 @@ import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { SelectField } from '../../components/SelectField'
 import { FormField } from '../../components/FormField'
+import { StaleVersionNotice } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { formatDate, formatMonth, INVALID_DATE, parseDate, today } from '../../lib/dates'
@@ -48,9 +49,9 @@ function DeletePurchase({ purchase }: { purchase: Purchase }) {
   )
 }
 
-type FormProps = { cards: Card[]; purchase?: Purchase; initialCardId?: string }
+type FormProps = { cards: Card[]; purchase?: Purchase; initialCardId?: string; onReload?: () => void }
 
-function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
+function PurchaseForm({ cards, purchase, initialCardId = '', onReload }: FormProps) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const categories = useCategories()
@@ -60,12 +61,12 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
   const [amount, setAmount] = useState<string | null>(purchase?.amount ?? null)
   const [purchasedOn, setPurchasedOn] = useState(purchase?.purchasedOn ?? today())
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
-  // The version the form opened: a background refresh changes the prop but not the fields, so the save must not
-  // claim the newer version.
-  const [loadedVersion] = useState(purchase?.version)
+  // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
+  // must stay the opened ones until a reload is asked for.
+  const [loaded] = useState(purchase)
   const save = usePurchaseMutation((input: PurchaseInput) =>
-    purchase && loadedVersion !== undefined
-      ? updatePurchase(purchase.id, { ...input, version: loadedVersion })
+    purchase && loaded
+      ? updatePurchase(purchase.id, { ...input, version: loaded.version })
       : createPurchase(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)
@@ -147,8 +148,12 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
+        {onReload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} onReload={onReload} />
+        ) : (
+          general && <p role="alert" className="text-red-700">{general}</p>
+        )}
         <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">
-          {general && <p role="alert" className="text-red-700">{general}</p>}
           <SelectField
             label="Cartão"
             name="cardId"
@@ -171,13 +176,13 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
             label="Descrição"
             name="description"
             autoComplete="off"
-            defaultValue={purchase?.description}
+            defaultValue={loaded?.description}
             error={fieldErrors.description}
           />
           <AmountField
             label="Valor total"
             name="amount"
-            amount={purchase?.amount}
+            amount={loaded?.amount}
             error={checked('amount')}
             onEdit={readAmount}
           />
@@ -199,7 +204,7 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
           <DateField
             label="Data da compra"
             name="purchasedOn"
-            date={purchase?.purchasedOn ?? today()}
+            date={loaded?.purchasedOn ?? today()}
             max={today()}
             hint={invoiceHint}
             error={checked('purchasedOn')}
@@ -263,8 +268,25 @@ function EditPurchase({ id }: { id: string }) {
   const purchase = usePurchase(id)
   const cards = useCards()
 
+  const [reloads, setReloads] = useState(0)
+
+  // A failed reload keeps the form, and what was typed in it.
+  async function reload() {
+    const { isSuccess } = await purchase.refetch()
+    if (isSuccess) setReloads((count) => count + 1)
+  }
+
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
-  if (purchase.data && cards.data) return <PurchaseForm key={purchase.data.id} cards={cards.data} purchase={purchase.data} />
+  if (purchase.data && cards.data) {
+    return (
+      <PurchaseForm
+        key={`${purchase.data.id}-${reloads}`}
+        cards={cards.data}
+        purchase={purchase.data}
+        onReload={() => void reload()}
+      />
+    )
+  }
   if (purchase.isPending || (!purchase.error && cards.isPending)) return <p role="status">Carregando...</p>
   if (isNotFound(purchase.error)) {
     return (

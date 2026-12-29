@@ -13,6 +13,8 @@ import {
   renderLoggedIn,
   routes,
   type UserEvents,
+  STALE_MESSAGE,
+  staleVersion,
 } from '../../test/renderApp'
 
 const visa: Card = {
@@ -484,5 +486,41 @@ describe('editing a purchase', () => {
     await openEdit()
 
     expect(screen.getByRole('link', { name: 'Voltar ao cartão' })).toHaveAttribute('href', '/cartoes/k1')
+  })
+})
+
+describe('a record that changed elsewhere', () => {
+  it('keeps what was typed on a stale version', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...tv, description: 'Televisão', amount: '450.00', version: 1 })
+
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
+    expect(countOf(ONE)).toBe(2)
+    expect(screen.getByLabelText('Descrição')).toHaveValue('TV novo')
+    expect(screen.getByLabelText('Valor total')).toHaveValue('300,00')
+  })
+
+  it('reloads the current version on request', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit({ ...tv, version: 0 })
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    routes[ONE] = () => Response.json({ ...tv, description: 'Televisão', amount: '450.00', version: 1 })
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Valor total')).toHaveValue('450,00'))
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Televisão')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    expect(bodiesOf(SAVE)).toHaveLength(2)
+    expect(bodiesOf(SAVE)[1]).toMatchObject({ version: 1 })
   })
 })

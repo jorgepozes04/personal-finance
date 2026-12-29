@@ -12,6 +12,8 @@ import {
   routes,
   status,
   type UserEvents,
+  STALE_MESSAGE,
+  staleVersion,
 } from '../../test/renderApp'
 
 const visa: Card = {
@@ -317,5 +319,41 @@ describe('editing a card', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
     expect(await screen.findByLabelText('Nome')).toHaveValue('Visa')
+  })
+})
+
+describe('a record that changed elsewhere', () => {
+  it('keeps what was typed on a stale version', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...visa, name: 'Visa Gold', limit: '7000.00', version: 1 })
+
+    await user.type(screen.getByLabelText('Nome'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
+    expect(countOf(ONE)).toBe(2)
+    expect(screen.getByLabelText('Nome')).toHaveValue('Visa novo')
+    expect(screen.getByLabelText('Limite')).toHaveValue('5.000,00')
+  })
+
+  it('reloads the current version on request', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit({ ...visa, version: 0 })
+    await user.type(screen.getByLabelText('Nome'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    routes[ONE] = () => Response.json({ ...visa, name: 'Visa Gold', limit: '7000.00', version: 1 })
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Limite')).toHaveValue('7.000,00'))
+    expect(screen.getByLabelText('Nome')).toHaveValue('Visa Gold')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    expect(bodiesOf(SAVE)).toHaveLength(2)
+    expect(bodiesOf(SAVE)[1]).toMatchObject({ version: 1 })
   })
 })

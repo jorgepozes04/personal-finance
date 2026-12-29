@@ -2,11 +2,12 @@ import { useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { createCard, deleteCard, updateCard, type Card, type CreateCardInput } from '../../api/cards'
-import { ApiError, isNotFound } from '../../api/client'
+import { ApiError, isNotFound, isStaleVersion } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import { AmountField } from '../../components/AmountField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
+import { StaleVersionNotice } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
@@ -45,12 +46,12 @@ function DeleteCard({ card }: { card: Card }) {
   )
 }
 
-function CardForm({ card }: { card?: Card }) {
+function CardForm({ card, onReload }: { card?: Card; onReload?: () => void }) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
-  // The card as the form opened it: a background refresh changes the prop but not the fields, so the save must not
-  // claim the newer version.
+  // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
+  // must stay the opened ones until a reload is asked for.
   const [loaded] = useState(card)
   const save = useCardMutation((input: CreateCardInput & { archived?: boolean }) =>
     card && loaded
@@ -115,21 +116,25 @@ function CardForm({ card }: { card?: Card }) {
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
-        {general && <p role="alert" className="text-red-700">{general}</p>}
+        {onReload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} onReload={onReload} />
+        ) : (
+          general && <p role="alert" className="text-red-700">{general}</p>
+        )}
         <FormField
           label="Nome"
           name="name"
           autoComplete="off"
-          defaultValue={card?.name}
+          defaultValue={loaded?.name}
           error={fieldErrors.name}
         />
-        <AmountField label="Limite" amount={card?.limit} onEdit={() => clearError('limit')} {...checked('limit')} />
+        <AmountField label="Limite" amount={loaded?.limit} onEdit={() => clearError('limit')} {...checked('limit')} />
         <FormField
           label="Dia do fechamento"
           inputMode="numeric"
           autoComplete="off"
           hint="Compras a partir deste dia vão para a fatura seguinte."
-          defaultValue={card?.closingDay}
+          defaultValue={loaded?.closingDay}
           onChange={() => clearError('closingDay')}
           {...checked('closingDay')}
         />
@@ -138,13 +143,13 @@ function CardForm({ card }: { card?: Card }) {
           inputMode="numeric"
           autoComplete="off"
           hint="Em meses mais curtos, vale o último dia."
-          defaultValue={card?.dueDay}
+          defaultValue={loaded?.dueDay}
           onChange={() => clearError('dueDay')}
           {...checked('dueDay')}
         />
         {card && (
           <label className="flex items-center gap-2">
-            <input type="checkbox" name="archived" defaultChecked={card.archived} className="size-4" />
+            <input type="checkbox" name="archived" defaultChecked={loaded?.archived} className="size-4" />
             Arquivado
           </label>
         )}
@@ -158,8 +163,16 @@ function CardForm({ card }: { card?: Card }) {
 function EditCard({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useCard(id)
 
+  const [reloads, setReloads] = useState(0)
+
+  // A failed reload keeps the form, and what was typed in it.
+  async function reload() {
+    const { isSuccess } = await refetch()
+    if (isSuccess) setReloads((count) => count + 1)
+  }
+
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
-  if (data) return <CardForm key={data.id} card={data} />
+  if (data) return <CardForm key={`${data.id}-${reloads}`} card={data} onReload={() => void reload()} />
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (

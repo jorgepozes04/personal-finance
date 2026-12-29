@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchCategories, type Category } from '../../api/categories'
+import { isStaleVersion } from '../../api/client'
 
 export const CATEGORIES_KEY = ['categories']
 
@@ -13,11 +14,14 @@ export function useCategories() {
 
 export function useCategoryMutation<TInput>(save: (input: TInput) => Promise<unknown>) {
   const queryClient = useQueryClient()
+  // Returned, so the mutation stays pending until the screens are up to date.
+  const refresh = () =>
+    Promise.all(STALE_AFTER_CHANGE.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   return useMutation({
     mutationFn: save,
-    // Returned, so the mutation stays pending until the list is up to date.
-    onSuccess: () =>
-      Promise.all(STALE_AFTER_CHANGE.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+    onSuccess: refresh,
+    // Changed elsewhere, so what is on screen is outdated.
+    onError: (error) => (isStaleVersion(error) ? refresh() : undefined),
   })
 }
 
