@@ -42,6 +42,8 @@ services:
   web:
     profiles: [app]
     build: ./frontend
+    environment:
+      REAL_IP_FROM: ${REAL_IP_FROM:-127.0.0.1/32}
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:80"
     depends_on:
