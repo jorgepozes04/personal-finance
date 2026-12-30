@@ -19,7 +19,9 @@ import com.personalfinance.TestcontainersConfiguration;
 import com.personalfinance.user.repository.UserRepository;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = { // expected outage stack traces
+        "logging.level.org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter=OFF",
+        "logging.level.org.apache.catalina.core.ContainerBase=OFF" })
 class LoginOutageIT {
 
     @LocalServerPort
@@ -37,5 +39,18 @@ class LoginOutageIT {
                 Map.of("email", "ana@example.com", "password", "senha-segura"));
 
         assertThat(response.statusCode()).isEqualTo(500);
+    }
+
+    @Test
+    void anOutageDoesNotCountAsALoginFailure() {
+        when(users.findByEmail(anyString())).thenThrow(new DataAccessResourceFailureException("database down"));
+        var client = new ApiClient(port);
+
+        for (int i = 0; i < 6; i++) {
+            var response = client.postForm("/api/auth/login",
+                    Map.of("email", "bia@example.com", "password", "senha-segura"));
+
+            assertThat(response.statusCode()).isEqualTo(500);
+        }
     }
 }

@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import jakarta.persistence.LockModeType;
+
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
@@ -29,6 +32,10 @@ public interface CardRepository extends Repository<CreditCard, UUID> {
     }
 
     Optional<CreditCard> findByIdAndUserId(UUID id, UUID userId);
+
+    /** Locks the row, so that edits of the same card apply one after the other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<CreditCard> findForUpdateByIdAndUserId(UUID id, UUID userId);
 
     /** The user's cards with their available limits, in one query, so every card has its limit. */
     @Query("SELECT new com.personalfinance.card.model.CardSummary(c, " + AVAILABLE_LIMIT_OF_C + ")"

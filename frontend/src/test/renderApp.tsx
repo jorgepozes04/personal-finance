@@ -16,6 +16,9 @@ export const status = (code: number) => () => new Response(null, { status: code 
 export const json = (code: number, body: object) => () => Response.json(body, { status: code })
 export const networkFailure = () => Promise.reject(new TypeError('Failed to fetch'))
 export const never = () => new Promise<Response>(() => {})
+export const STALE_MESSAGE =
+  'Este registro foi alterado em outra aba ou dispositivo. Carregue a versão atual e refaça a alteração.'
+export const staleVersion = json(409, { code: 'STALE_VERSION', detail: STALE_MESSAGE })
 
 export let queryClient: QueryClient
 // Keyed by method and path with the query string, as in 'GET /api/transactions?month=2026-12'.

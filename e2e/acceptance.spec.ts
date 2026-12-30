@@ -139,3 +139,16 @@ test('a month of personal finance, from registration to the summary', async ({ p
     await expectTile(page, 'Saídas', 'R$ 1.700,00', 'R$ 0,00')
   })
 })
+
+test('security headers', async ({ request }) => {
+  const page = await request.get('/')
+  expect(page.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
+  expect(page.headers()['x-content-type-options']).toBe('nosniff')
+  // Absent or bare: the version would tell an attacker which flaws to try.
+  expect(page.headers()['server'] ?? 'nginx').toBe('nginx')
+
+  // Only the health check is proxied, so the rest of the actuator is just another SPA route.
+  const info = await request.get('/actuator/info')
+  expect(info.headers()['content-type']).toContain('text/html')
+  expect(await info.text()).toContain('<div id="root"></div>')
+})

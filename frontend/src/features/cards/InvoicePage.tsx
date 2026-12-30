@@ -1,9 +1,9 @@
 import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
-import { Button } from '@/components/ui/button'
 import { isNotFound } from '../../api/client'
 import { errorMessage } from '../../api/errorMessage'
 import { INVOICE_STATUS, type InvoiceDetail } from '../../api/invoices'
+import { LoadError } from '../../components/LoadError'
 import { RefreshError } from '../../components/RefreshError'
 import { formatDate, formatMonth } from '../../lib/dates'
 import { formatAmount } from '../../lib/money'
@@ -81,16 +81,10 @@ export function InvoicePage() {
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">{errorMessage(error)}</p>
+      <LoadError message={errorMessage(error)}>
         <BackLink />
-      </div>
+      </LoadError>
     )
   }
-  return (
-    <div className="flex flex-col items-start gap-4">
-      <p role="alert">Não foi possível carregar a fatura.</p>
-      <Button onClick={() => void refetch()}>Tentar novamente</Button>
-    </div>
-  )
+  return <LoadError message="Não foi possível carregar a fatura." onRetry={() => void refetch()} />
 }

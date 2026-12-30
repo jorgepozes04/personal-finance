@@ -21,7 +21,7 @@ import com.personalfinance.shared.validation.FieldMessages;
 import com.personalfinance.shared.validation.NoControlCharacters;
 import com.personalfinance.shared.validation.SupportedDate;
 
-/** For creating and for editing: editing replaces the installments. */
+/** For creating. Editing uses {@link UpdatePurchaseRequest}. */
 public record PurchaseRequest(
         @NotNull(message = CardMessages.REQUIRED)
         UUID cardId,

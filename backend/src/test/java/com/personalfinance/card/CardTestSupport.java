@@ -24,9 +24,11 @@ final class CardTestSupport {
         return read(response).get("id").asString();
     }
 
+    /** Edits from the current version of the card. */
     static void archive(ApiClient client, String cardId, String name, String limit, int closingDay, int dueDay) {
+        var version = read(client.get("/api/cards/" + cardId)).get("version").asLong();
         var response = client.putJson("/api/cards/" + cardId, JSON.writeValueAsString(Map.of("name", name, "limit",
-                limit, "closingDay", closingDay, "dueDay", dueDay, "archived", true)));
+                limit, "closingDay", closingDay, "dueDay", dueDay, "archived", true, "version", version)));
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
     }
 
@@ -34,6 +36,13 @@ final class CardTestSupport {
             String purchasedOn, String categoryId) {
         return JSON.writeValueAsString(Map.of("cardId", cardId, "description", description, "amount", amount,
                 "installmentCount", installmentCount, "purchasedOn", purchasedOn, "categoryId", categoryId));
+    }
+
+    /** The body of an edit made from the given version of the purchase. */
+    static String editPurchase(String cardId, String description, String amount, int installmentCount,
+            String purchasedOn, String categoryId, long version) {
+        return purchase(cardId, description, amount, installmentCount, purchasedOn, categoryId)
+                .replaceFirst("}$", ",\"version\":" + version + "}");
     }
 
     /** Creates the purchase and answers its JSON. */

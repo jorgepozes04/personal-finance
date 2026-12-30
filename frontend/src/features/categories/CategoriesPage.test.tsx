@@ -13,12 +13,14 @@ import {
   routes,
   status,
   type UserEvents,
+  STALE_MESSAGE,
+  staleVersion,
 } from '../../test/renderApp'
 
-const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
-const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false }
-const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false }
-const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true }
+const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
+const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false, version: 4 }
+const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false, version: 0 }
+const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true, version: 5 }
 
 const LIST = 'GET /api/categories'
 
@@ -147,7 +149,7 @@ describe('category list', () => {
 describe('creating', () => {
   it('sends name, type and color, clears the name and lists the new category', async () => {
     const user = await openPage([salary])
-    const created: Category = { id: 'c9', name: 'Lazer', type: 'EXPENSE', color: '#123456', archived: false }
+    const created: Category = { id: 'c9', name: 'Lazer', type: 'EXPENSE', color: '#123456', archived: false, version: 0 }
     routes['POST /api/categories'] = () => {
       serves([salary, created])
       return Response.json(created, { status: 201 })
@@ -221,8 +223,25 @@ describe('editing', () => {
     await user.click(within(form).getByRole('button', { name: 'Salvar' }))
 
     expect(await screen.findByText('Casa')).toBeInTheDocument()
-    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Casa', color: '#2563eb', archived: false }])
+    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Casa', color: '#2563eb', archived: false, version: 4 }])
     await waitFor(() => expect(screen.getByRole('button', { name: 'Editar Casa' })).toHaveFocus())
+  })
+
+  it('sends the version it loaded even after a background refresh brings a newer one', async () => {
+    const user = await openPage()
+    routes['PUT /api/categories/c2'] = () => Response.json(housing)
+
+    await user.click(screen.getByRole('button', { name: 'Editar Moradia' }))
+    serves([salary, { ...housing, color: '#000000', version: 9 }, food, gifts])
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+    await waitFor(() =>
+      expect(queryClient.getQueryData<Category[]>(['categories'])?.find((c) => c.id === 'c2')?.version).toBe(9),
+    )
+    const form = screen.getByRole('form', { name: 'Editar Moradia' })
+    await user.click(within(form).getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(bodiesOf('PUT /api/categories/c2')).toHaveLength(1))
+    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Moradia', color: '#2563eb', archived: false, version: 4 }])
   })
 
   it('restores the row on cancel and returns focus to its Editar button', async () => {
@@ -260,7 +279,7 @@ describe('archiving and restoring', () => {
     await user.click(screen.getByRole('button', { name: 'Arquivar Moradia' }))
 
     await waitFor(() => expect(namesIn('Saídas')).toEqual(['Mercado']))
-    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Moradia', color: '#2563eb', archived: true }])
+    expect(bodiesOf('PUT /api/categories/c2')).toEqual([{ name: 'Moradia', color: '#2563eb', archived: true, version: 4 }])
     await openArchived(user)
     expect(within(section('Arquivadas')).getByText('Moradia')).toBeInTheDocument()
     expect(screen.getByText(/^Arquivadas/)).toHaveFocus()
@@ -277,7 +296,7 @@ describe('archiving and restoring', () => {
     await user.click(screen.getByRole('button', { name: 'Restaurar Presentes' }))
 
     await waitFor(() => expect(namesIn('Saídas')).toEqual(['Moradia', 'Mercado', 'Presentes']))
-    expect(bodiesOf('PUT /api/categories/c4')).toEqual([{ name: 'Presentes', color: '#db2777', archived: false }])
+    expect(bodiesOf('PUT /api/categories/c4')).toEqual([{ name: 'Presentes', color: '#db2777', archived: false, version: 5 }])
     expect(screen.getByRole('button', { name: 'Editar Presentes' })).toHaveFocus()
   })
 
@@ -351,5 +370,74 @@ it('invalidates transactions and recurring rules after a category changes', asyn
     expect(queryClient.getQueryState(['transaction', 't1'])?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(['recurring-rules'])?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(['recurring-rule', 'r1'])?.isInvalidated).toBe(true)
+  })
+})
+
+describe('a category that changed elsewhere', () => {
+  const SAVE = 'PUT /api/categories/c2'
+  const changed: Category = { ...housing, name: 'Casa', color: '#000000', version: 1 }
+
+  async function saveStale(version: number) {
+    const current = { ...housing, version }
+    const user = await openPage([salary, current, food, gifts])
+    routes[SAVE] = staleVersion
+    await user.click(screen.getByRole('button', { name: 'Editar Moradia' }))
+    serves([salary, changed, food, gifts])
+    await user.type(screen.getByLabelText('Nome', { selector: 'li input' }), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    return user
+  }
+
+  const editForm = () => within(section('Saídas')).getByRole('form')
+
+  it('does not carry a failed reload over to the next edit', async () => {
+    const user = await saveStale(4)
+    routes[LIST] = status(502)
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+    await screen.findByText('Não foi possível carregar as categorias.')
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await user.click(screen.getByRole('button', { name: 'Editar Casa' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByText(STALE_MESSAGE)
+
+    expect(screen.queryByText('Não foi possível carregar as categorias.')).not.toBeInTheDocument()
+  })
+
+  it('keeps what was typed on a stale version', async () => {
+    await saveStale(4)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
+    expect(countOf(LIST)).toBe(2)
+    expect(within(editForm()).getByLabelText('Nome')).toHaveValue('Moradia novo')
+    expect(within(editForm()).getByLabelText('Cor')).toHaveValue('#2563eb')
+  })
+
+  it('reloads the current version on request', async () => {
+    const user = await saveStale(0)
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+
+    await waitFor(() => expect(within(editForm()).getByLabelText('Nome')).toHaveValue('Casa'))
+    expect(within(editForm()).getByLabelText('Cor')).toHaveValue('#000000')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    expect(bodiesOf(SAVE)).toHaveLength(2)
+    expect(bodiesOf(SAVE)[1]).toMatchObject({ name: 'Casa', version: 1 })
+  })
+
+  it('shows the message and refreshes when archiving with a stale version', async () => {
+    const user = await openPage()
+    routes[SAVE] = staleVersion
+    serves([salary, changed, food, gifts])
+
+    await user.click(screen.getByRole('button', { name: 'Arquivar Moradia' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(await screen.findByRole('button', { name: 'Arquivar Casa' })).toBeEnabled()
+    expect(countOf(LIST)).toBe(2)
   })
 })

@@ -13,12 +13,14 @@ import {
   routes,
   status,
   type UserEvents,
+  STALE_MESSAGE,
+  staleVersion,
 } from '../../test/renderApp'
 
-const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
-const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false }
-const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false }
-const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true }
+const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
+const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false, version: 0 }
+const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false, version: 0 }
+const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true, version: 0 }
 
 const rent: Transaction = {
   id: 't1',
@@ -29,6 +31,7 @@ const rent: Transaction = {
   status: 'PENDING',
   category: housing,
   ruleId: null,
+  version: 2,
 }
 
 const CATEGORIES = 'GET /api/categories'
@@ -263,6 +266,19 @@ describe('creating a transaction', () => {
     expect(await screen.findByRole('option', { name: 'Moradia' })).toBeInTheDocument()
   })
 
+  it('keepsTheFormUsableWhenACategoryRefreshFails', async () => {
+    await openNew()
+    routes[CATEGORIES] = status(502)
+
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+    await waitFor(() => expect(queryClient.getQueryState(['categories'])?.status).toBe('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(screen.getByLabelText('Categoria')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+    expect(screen.queryByText('Não foi possível carregar as categorias.')).not.toBeInTheDocument()
+  })
+
   it('points to the categories when there is no active one of the type', async () => {
     const user = await openNew([salary, gifts])
 
@@ -309,7 +325,7 @@ describe('editing a transaction', () => {
     const user = await openEdit()
     await user.click(screen.getByRole('link', { name: 'Voltar aos lançamentos' }))
     const link = await screen.findByRole('link', { name: 'Aluguel' })
-    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00' })
+    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00', version: 3 })
 
     await user.click(link)
     await user.type(await screen.findByLabelText('Descrição'), ' novo')
@@ -321,6 +337,26 @@ describe('editing a transaction', () => {
       amount: '1750.00',
       dueOn: '2026-12-05',
       categoryId: 'c2',
+      version: 3,
+    })
+  })
+
+  it('sends the version it loaded even after a background refresh brings a newer one', async () => {
+    routes[SAVE] = () => Response.json(rent)
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...rent, amount: '1750.00', version: 3 })
+
+    await queryClient.refetchQueries({ queryKey: ['transaction', 't1'] })
+    await waitFor(() => expect(queryClient.getQueryData<Transaction>(['transaction', 't1'])?.version).toBe(3))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toEqual({
+      description: 'Aluguel',
+      amount: '1500.00',
+      dueOn: '2026-12-05',
+      categoryId: 'c2',
+      version: 2,
     })
   })
 
@@ -365,7 +401,7 @@ describe('editing a transaction', () => {
 
     await waitFor(() => expect(location()).toBe('/lancamentos?mes=2026-11'))
     expect(bodiesOf(SAVE)).toEqual([
-      { description: 'Aluguel', amount: '1600.50', dueOn: '2026-11-30', categoryId: 'c2' },
+      { description: 'Aluguel', amount: '1600.50', dueOn: '2026-11-30', categoryId: 'c2', version: 2 },
     ])
   })
 
@@ -476,5 +512,73 @@ describe('editing a transaction', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
     expect(await screen.findByLabelText('Descrição')).toHaveValue('Aluguel')
+  })
+})
+
+describe('a record that changed elsewhere', () => {
+  it('keeps what was typed on a stale version', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...rent, description: 'Aluguel da casa', amount: '1750.00', version: 1 })
+
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
+    expect(countOf(ONE)).toBe(2)
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel novo')
+    expect(screen.getByLabelText('Valor')).toHaveValue('1.500,00')
+  })
+
+  it('reloads the current version on request', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit({ ...rent, version: 0 })
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    routes[ONE] = () => Response.json({ ...rent, description: 'Aluguel da casa', amount: '1750.00', version: 1 })
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Valor')).toHaveValue('1.750,00'))
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel da casa')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    expect(bodiesOf(SAVE)).toHaveLength(2)
+    expect(bodiesOf(SAVE)[1]).toMatchObject({ version: 1 })
+  })
+})
+
+describe('a save without a response', () => {
+  it('warns that it may have been saved, and marks the lists as outdated', async () => {
+    routes[SAVE] = networkFailure
+    const user = await openEdit()
+    queryClient.setQueryData(['transactions', '2026-12'], [rent])
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível confirmar se a alteração foi salva. Confira a lista antes de tentar de novo.',
+    )
+    expect(queryClient.getQueryState(['transactions', '2026-12'])?.isInvalidated).toBe(true)
+  })
+})
+
+describe('a reload that fails', () => {
+  it('keeps the form and what was typed, says so, and lets the user try again', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit()
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByText(STALE_MESSAGE)
+    routes[ONE] = status(502)
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+
+    expect(await screen.findByText('Não foi possível carregar o lançamento.')).toHaveAttribute('role', 'alert')
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Aluguel novo')
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
   })
 })

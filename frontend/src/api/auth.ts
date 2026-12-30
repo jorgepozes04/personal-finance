@@ -1,4 +1,4 @@
-import { ApiError, apiFetch } from './client'
+import { ApiError, UncertainWriteError, apiFetch } from './client'
 import { sendJson } from './json'
 import type { components } from './schema'
 
@@ -14,17 +14,28 @@ export async function fetchMe(): Promise<User | null> {
   }
 }
 
+// Registering, logging in and logging out have no list to check, so they keep the plain network error.
+async function withPlainNetworkError<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request
+  } catch (error) {
+    throw error instanceof UncertainWriteError ? error.cause : error
+  }
+}
+
 export function register(input: RegisterInput): Promise<User> {
-  return sendJson<User>('POST', '/api/auth/register', input)
+  return withPlainNetworkError(sendJson<User>('POST', '/api/auth/register', input))
 }
 
 export function login(input: { email: string; password: string }): Promise<void> {
-  return apiFetch<void>('/api/auth/login', {
-    method: 'POST',
-    body: new URLSearchParams(input),
-  })
+  return withPlainNetworkError(
+    apiFetch<void>('/api/auth/login', {
+      method: 'POST',
+      body: new URLSearchParams(input),
+    }),
+  )
 }
 
 export function logout(): Promise<void> {
-  return apiFetch<void>('/api/auth/logout', { method: 'POST' })
+  return withPlainNetworkError(apiFetch<void>('/api/auth/logout', { method: 'POST' }))
 }

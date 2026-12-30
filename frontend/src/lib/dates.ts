@@ -6,7 +6,7 @@ const LAST_MONTH = '2100-12'
 
 export const INVALID_DATE = 'Informe uma data válida.'
 
-const pad = (value: number) => String(value).padStart(2, '0')
+export const pad = (value: number) => String(value).padStart(2, '0')
 
 // The machine's own day: toISOString() would give the UTC one, which in Brazil is already
 // tomorrow after 21:00.
@@ -29,7 +29,7 @@ export function addMonths(month: string, count: number): string {
   return `${Math.floor(index / 12)}-${pad((index % 12) + 1)}`
 }
 
-const daysIn = (month: string) => {
+export const daysIn = (month: string) => {
   const [year, number] = month.split('-').map(Number)
   return new Date(Date.UTC(year, number, 0)).getUTCDate()
 }

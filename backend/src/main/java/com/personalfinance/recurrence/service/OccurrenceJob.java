@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.personalfinance.recurrence.repository.RecurringRuleRepository;
+import com.personalfinance.shared.database.DatabaseErrors;
 
 /** Keeps the next twelve months of every rule filled. Each rule has its own transaction. */
 @Component
@@ -35,8 +36,8 @@ public class OccurrenceJob {
             try {
                 occurrences.generateMissing(key.userId(), key.id());
             } catch (RuntimeException e) {
-                // Only the type: a database message may quote the row, with its description and amount.
-                log.error("Could not generate the occurrences of rule {}: {}", key.id(), e.getClass().getName());
+                // Never the message: a database message may quote the row, with its description and amount.
+                log.error("Could not generate the occurrences of rule {}: {}", key.id(), DatabaseErrors.describe(e));
             }
         }
     }

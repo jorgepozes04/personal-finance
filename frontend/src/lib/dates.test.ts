@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addMonths,
   currentMonth,
+  daysIn,
   firstDueDate,
   formatDate,
   formatMonth,
@@ -10,9 +11,26 @@ import {
   isMonth,
   maskDate,
   nextDateWithDay,
+  pad,
   parseDate,
   today,
 } from './dates'
+
+describe('pad', () => {
+  it('writes days and months with two digits', () => {
+    expect([pad(1), pad(12)]).toEqual(['01', '12'])
+  })
+})
+
+describe('daysIn', () => {
+  it.each([
+    ['2026-12', 31],
+    ['2027-02', 28],
+    ['2028-02', 29],
+  ])('%s has %i days', (month, days) => {
+    expect(daysIn(month)).toBe(days)
+  })
+})
 
 describe('nextDateWithDay', () => {
   it.each([

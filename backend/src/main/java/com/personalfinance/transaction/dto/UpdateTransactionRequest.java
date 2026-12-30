@@ -16,7 +16,10 @@ import com.personalfinance.shared.validation.FieldMessages;
 import com.personalfinance.shared.validation.NoControlCharacters;
 import com.personalfinance.shared.validation.SupportedDate;
 
-/** Has no settlement: settling and undoing have their own endpoints, so an old form cannot undo a settlement. */
+/**
+ * Has no settlement: settling and undoing have their own endpoints, so an old form cannot undo a settlement. The
+ * version is the one the form loaded: an edit from an older version is refused.
+ */
 public record UpdateTransactionRequest(
         @NotBlank(message = "Informe uma descrição.")
         @Size(max = 120, message = "A descrição deve ter no máximo 120 caracteres.")
@@ -34,7 +37,10 @@ public record UpdateTransactionRequest(
         LocalDate dueOn,
 
         @NotNull(message = CategoryMessages.REQUIRED)
-        UUID categoryId) {
+        UUID categoryId,
+
+        @NotNull(message = FieldMessages.VERSION)
+        Long version) {
 
     public UpdateTransactionRequest {
         description = description == null ? null : description.strip();

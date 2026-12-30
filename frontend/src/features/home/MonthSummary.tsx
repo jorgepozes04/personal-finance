@@ -11,12 +11,14 @@ const TILES = [
 
 // The three indicators of the month. A failure here never hides the agenda.
 export function MonthSummary({ month }: { month: string }) {
+  const summary = useSummary(month)
+
   return (
     <Section
       id="summary"
       title="Resumo do mês"
       titleClassName="sr-only"
-      query={useSummary(month)}
+      query={summary}
       loading="Carregando resumo..."
       failure="Não foi possível carregar o resumo do mês."
     >

@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, isNotFound } from '../../api/client'
+import { ApiError, isNotFound, isUncertainWrite } from '../../api/client'
 import { fetchTransaction, fetchTransactions } from '../../api/transactions'
 
-// The screens offer their own "Tentar novamente".
 export function useTransactions(month: string) {
-  return useQuery({ queryKey: ['transactions', month], queryFn: () => fetchTransactions(month), retry: false })
+  return useQuery({ queryKey: ['transactions', month], queryFn: () => fetchTransactions(month) })
 }
 
 // Not cached after the form closes: it fills its fields only once, so opening it from an old
@@ -13,7 +12,6 @@ export function useTransaction(id: string) {
   return useQuery({
     queryKey: ['transaction', id],
     queryFn: () => fetchTransaction(id),
-    retry: false,
     gcTime: 0,
   })
 }
@@ -36,10 +34,11 @@ export function useTransactionMutation<TInput>(
     mutationFn: save,
     onSuccess: refresh,
     // A 404 means the transaction is already gone and a 409 that its state is another one, so
-    // what is on screen is outdated.
+    // what is on screen is outdated. After a write without a response it may be.
     onError: async (error) => {
       const missing = isNotFound(error)
-      if (!missing && !(error instanceof ApiError && error.status === 409)) return
+      const conflict = error instanceof ApiError && error.status === 409
+      if (!missing && !conflict && !isUncertainWrite(error)) return
       await refresh()
       if (missing) onMissing?.(error)
     },

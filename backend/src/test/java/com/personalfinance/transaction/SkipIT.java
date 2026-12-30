@@ -3,8 +3,8 @@ package com.personalfinance.transaction;
 import static com.personalfinance.recurrence.RecurrenceTestSupport.RULES;
 import static com.personalfinance.recurrence.RecurrenceTestSupport.create;
 import static com.personalfinance.transaction.TransactionTestSupport.JSON;
-import static com.personalfinance.transaction.TransactionTestSupport.body;
 import static com.personalfinance.transaction.TransactionTestSupport.categoryId;
+import static com.personalfinance.transaction.TransactionTestSupport.edit;
 import static com.personalfinance.transaction.TransactionTestSupport.get;
 import static com.personalfinance.transaction.TransactionTestSupport.read;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -138,7 +138,8 @@ class SkipIT {
         var january = occurrence(client, "2027-01");
         var february = occurrence(client, "2027-02");
 
-        var response = client.putJson("/api/transactions/" + january, body("Aluguel extra", "\"99.90\"", "2027-01-08", category));
+        var response = client.putJson("/api/transactions/" + january,
+                edit("Aluguel extra", "\"99.90\"", "2027-01-08", category, 0));
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(read(response).get("ruleId").asString()).isEqualTo(ruleId.toString());
@@ -161,8 +162,8 @@ class SkipIT {
 
         var unchanged = occurrence(client, "2027-01");
         // "10" equals the stored 10.00 by compareTo
-        assertThat(client.putJson("/api/transactions/" + unchanged, body("Aluguel", "\"10\"", "2027-01-05", category))
-                .statusCode()).isEqualTo(200);
+        assertThat(client.putJson("/api/transactions/" + unchanged,
+                edit("Aluguel", "\"10\"", "2027-01-05", category, 0)).statusCode()).isEqualTo(200);
         assertThat(adjusted(unchanged)).isFalse();
 
         var variants = new String[][] {
@@ -172,7 +173,7 @@ class SkipIT {
                 { "2027-05", "Aluguel", "10", "2027-05-05", other } };
         for (var v : variants) {
             var id = occurrence(client, v[0]);
-            var response = client.putJson("/api/transactions/" + id, body(v[1], "\"" + v[2] + "\"", v[3], v[4]));
+            var response = client.putJson("/api/transactions/" + id, edit(v[1], "\"" + v[2] + "\"", v[3], v[4], 0));
             assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
             assertThat(adjusted(id)).as(v[0]).isTrue();
         }
@@ -185,7 +186,7 @@ class SkipIT {
         create(client, "Aluguel", 5, category, "2026-12-01", null);
         var april = occurrence(client, "2027-04");
 
-        client.putJson("/api/transactions/" + april, body("Aluguel", "\"10\"", "2027-05-02", category));
+        client.putJson("/api/transactions/" + april, edit("Aluguel", "\"10\"", "2027-05-02", category, 0));
 
         assertThat(jdbcTemplate.queryForObject("SELECT reference_month::text FROM transactions WHERE id = ?",
                 String.class, UUID.fromString(april))).isEqualTo("2027-04-01");
@@ -197,7 +198,7 @@ class SkipIT {
         var category = categoryId(client, "Moradia");
         var id = TransactionTestSupport.create(client, "Mercado", "10", "2026-12-05", category).get("id").asString();
 
-        client.putJson("/api/transactions/" + id, body("Feira", "\"20\"", "2026-12-06", category));
+        client.putJson("/api/transactions/" + id, edit("Feira", "\"20\"", "2026-12-06", category, 0));
 
         assertThat(adjusted(id)).isFalse();
     }

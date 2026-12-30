@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchCategories, type Category } from '../../api/categories'
+import { isStaleVersion, isUncertainWrite } from '../../api/client'
 
 export const CATEGORIES_KEY = ['categories']
 
@@ -7,17 +8,19 @@ export const CATEGORIES_KEY = ['categories']
 const STALE_AFTER_CHANGE = [CATEGORIES_KEY, ['transactions'], ['transaction'], ['recurring-rules'], ['recurring-rule']]
 
 export function useCategories() {
-  // The screen offers its own "Tentar novamente".
-  return useQuery({ queryKey: CATEGORIES_KEY, queryFn: fetchCategories, retry: false })
+  return useQuery({ queryKey: CATEGORIES_KEY, queryFn: fetchCategories })
 }
 
 export function useCategoryMutation<TInput>(save: (input: TInput) => Promise<unknown>) {
   const queryClient = useQueryClient()
+  // Returned, so the mutation stays pending until the screens are up to date.
+  const refresh = () =>
+    Promise.all(STALE_AFTER_CHANGE.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   return useMutation({
     mutationFn: save,
-    // Returned, so the mutation stays pending until the list is up to date.
-    onSuccess: () =>
-      Promise.all(STALE_AFTER_CHANGE.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+    onSuccess: refresh,
+    // Changed elsewhere, or maybe saved without a response, so what is on screen may be outdated.
+    onError: (error) => (isStaleVersion(error) || isUncertainWrite(error) ? refresh() : undefined),
   })
 }
 

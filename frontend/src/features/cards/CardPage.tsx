@@ -1,9 +1,13 @@
+import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { isNotFound } from '../../api/client'
 import { errorMessage } from '../../api/errorMessage'
 import type { Card } from '../../api/cards'
 import { INVOICE_STATUS, type Invoice } from '../../api/invoices'
+import { LoadError } from '../../components/LoadError'
+import { RefreshError } from '../../components/RefreshError'
 import { formatDate, formatMonth } from '../../lib/dates'
 import { formatAmount } from '../../lib/money'
 import { useCardInvoices } from './useInvoices'
@@ -42,16 +46,24 @@ function InvoiceList({ invoices }: { invoices: Invoice[] }) {
 }
 
 function Invoices({ cardId }: { cardId: string }) {
-  const { data: invoices, isPending, refetch } = useCardInvoices(cardId)
+  const { data: invoices, isPending, isRefetchError, refetch } = useCardInvoices(cardId)
+  const title = useRef<HTMLHeadingElement>(null)
 
+  return (
+    <>
+      <h2 ref={title} tabIndex={-1} className="text-lg font-semibold">Faturas</h2>
+      {isRefetchError && <RefreshError onRetry={() => void refetch()} focusAfter={title} />}
+      <InvoicesContent invoices={invoices} isPending={isPending} onRetry={() => void refetch()} />
+    </>
+  )
+}
+
+type ContentProps = { invoices?: Invoice[]; isPending: boolean; onRetry: () => void }
+
+function InvoicesContent({ invoices, isPending, onRetry }: ContentProps) {
   if (isPending) return <p role="status">Carregando faturas...</p>
   if (!invoices) {
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar as faturas.</p>
-        <Button onClick={() => void refetch()}>Tentar novamente</Button>
-      </div>
-    )
+    return <LoadError message="Não foi possível carregar as faturas." onRetry={onRetry} />
   }
   if (invoices.length === 0) return <p className="py-3 text-muted-foreground">Nenhuma compra neste cartão.</p>
 
@@ -76,13 +88,18 @@ function Invoices({ cardId }: { cardId: string }) {
   )
 }
 
-function CardDetails({ card }: { card: Card }) {
+type DetailsProps = { card: Card; refreshFailed: boolean; onRetry: () => void }
+
+function CardDetails({ card, refreshFailed, onRetry }: DetailsProps) {
+  const title = useRef<HTMLHeadingElement>(null)
+
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="break-words text-2xl font-semibold">{card.name}</h1>
+        <h1 ref={title} tabIndex={-1} className="break-words text-2xl font-semibold outline-none">{card.name}</h1>
         <BackLink />
       </div>
+      {refreshFailed && <RefreshError onRetry={onRetry} focusAfter={title} />}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border bg-white p-4">
         <div>
           <p>Limite {formatAmount(card.limit)}</p>
@@ -96,7 +113,7 @@ function CardDetails({ card }: { card: Card }) {
         ) : (
           <Link
             to={`/compras/nova?cartao=${encodeURIComponent(card.id)}`}
-            className={`${buttonLink} bg-primary text-primary-foreground hover:bg-primary/80`}
+            className={cn(buttonVariants(), 'px-3')}
           >
             Nova compra
           </Link>
@@ -105,7 +122,6 @@ function CardDetails({ card }: { card: Card }) {
           Editar cartão
         </Link>
       </div>
-      <h2 className="text-lg font-semibold">Faturas</h2>
       <Invoices cardId={card.id} />
     </div>
   )
@@ -113,22 +129,18 @@ function CardDetails({ card }: { card: Card }) {
 
 export function CardPage() {
   const { id = '' } = useParams()
-  const { data, error, isPending, refetch } = useCard(id)
+  const { data, error, isPending, isRefetchError, refetch } = useCard(id)
 
-  if (data) return <CardDetails key={data.id} card={data} />
+  if (data) {
+    return <CardDetails key={data.id} card={data} refreshFailed={isRefetchError} onRetry={() => void refetch()} />
+  }
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">{errorMessage(error)}</p>
+      <LoadError message={errorMessage(error)}>
         <BackLink />
-      </div>
+      </LoadError>
     )
   }
-  return (
-    <div className="flex flex-col items-start gap-4">
-      <p role="alert">Não foi possível carregar o cartão.</p>
-      <Button onClick={() => void refetch()}>Tentar novamente</Button>
-    </div>
-  )
+  return <LoadError message="Não foi possível carregar o cartão." onRetry={() => void refetch()} />
 }

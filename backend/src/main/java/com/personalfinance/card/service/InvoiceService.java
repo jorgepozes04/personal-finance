@@ -19,6 +19,7 @@ import com.personalfinance.card.validation.InvoiceMessages;
 import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
+import com.personalfinance.shared.text.PortugueseOrder;
 import com.personalfinance.shared.validation.FieldMessages;
 
 /**
@@ -49,7 +50,7 @@ public class InvoiceService {
     /** The invoices due in the month, of every card, by card name. */
     @Transactional(readOnly = true)
     public List<InvoiceResponse> listByMonth(UUID userId, YearMonth month) {
-        var byCardName = Comparator.comparing(InvoiceSummary::cardName, CardService.nameOrder())
+        var byCardName = Comparator.comparing(InvoiceSummary::cardName, PortugueseOrder.ignoringCase())
                 .thenComparing(summary -> summary.invoice().getCardId());
         return responses(invoices.findSummariesByDueMonth(userId, month.atDay(1)).stream().sorted(byCardName)
                 .toList());

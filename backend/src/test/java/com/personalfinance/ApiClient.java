@@ -11,6 +11,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,7 @@ public class ApiClient {
     private final String baseUrl;
     private final CookieManager cookies = new CookieManager();
     private final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
+    private final Map<String, String> extraHeaders = new LinkedHashMap<>();
 
     public ApiClient(int port) {
         this.baseUrl = "http://localhost:" + port;
@@ -90,6 +92,12 @@ public class ApiClient {
         cookies.getCookieStore().add(URI.create(baseUrl), cookie);
     }
 
+    /** Sends this header with every later request, e.g. {@code X-Forwarded-Proto} as a proxy would. */
+    public ApiClient withHeader(String name, String value) {
+        extraHeaders.put(name, value);
+        return this;
+    }
+
     private String csrfToken() {
         if (cookie(CSRF_COOKIE).isEmpty()) {
             get("/api/auth/me");
@@ -98,7 +106,9 @@ public class ApiClient {
     }
 
     private HttpRequest.Builder request(String path) {
-        return HttpRequest.newBuilder(URI.create(baseUrl + path));
+        var builder = HttpRequest.newBuilder(URI.create(baseUrl + path));
+        extraHeaders.forEach(builder::header);
+        return builder;
     }
 
     private HttpResponse<String> send(HttpRequest request) {

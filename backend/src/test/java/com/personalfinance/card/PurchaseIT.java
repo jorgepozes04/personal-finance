@@ -36,8 +36,7 @@ import com.personalfinance.RowLock;
 import com.personalfinance.TestcontainersConfiguration;
 
 @Import({ TestcontainersConfiguration.class, MutableClock.Configuration.class })
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "logging.level.org.hibernate.orm.jdbc.error=OFF") // expected constraint failures
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class PurchaseIT {
 
     private static final String AMOUNT = "Informe um valor entre 0,01 e 9.999.999.999,99.";
@@ -271,17 +270,17 @@ class PurchaseIT {
         var created = read(client.postJson("/api/purchases", purchase(card, "Base", "30", 3, "2026-12-17", food)));
         var path = "/api/purchases/" + created.get("id").asString();
 
-        assertError(client.putJson(path, purchase(card, "", "30", 3, "2026-12-17", food)), "description",
+        assertError(client.putJson(path, edit(card, "", "30", 3, "2026-12-17", food, 0)), "description",
                 "Informe uma descrição.");
-        assertError(client.putJson(path, purchase(card, "Base", "0", 3, "2026-12-17", food)), "amount", AMOUNT);
-        assertError(client.putJson(path, purchase(card, "Base", "30", 25, "2026-12-17", food)), "installmentCount",
+        assertError(client.putJson(path, edit(card, "Base", "0", 3, "2026-12-17", food, 0)), "amount", AMOUNT);
+        assertError(client.putJson(path, edit(card, "Base", "30", 25, "2026-12-17", food, 0)), "installmentCount",
                 COUNT);
-        assertError(client.putJson(path, purchase(card, "Base", "0.01", 2, "2026-12-17", food)), "installmentCount",
+        assertError(client.putJson(path, edit(card, "Base", "0.01", 2, "2026-12-17", food, 0)), "installmentCount",
                 CENT);
-        assertError(client.putJson(path, purchase(card, "Base", "30", 3, "2026-12-22", food)), "purchasedOn", FUTURE);
-        assertError(client.putJson(path, purchase(card, "Base", "30", 3, "2026-12-17", categoryId(client, "Salário"))),
+        assertError(client.putJson(path, edit(card, "Base", "30", 3, "2026-12-22", food, 0)), "purchasedOn", FUTURE);
+        assertError(client.putJson(path, edit(card, "Base", "30", 3, "2026-12-17", categoryId(client, "Salário"), 0)),
                 "categoryId", EXPENSE_CATEGORY);
-        assertError(client.putJson(path, purchase(UUID.randomUUID().toString(), "Base", "30", 3, "2026-12-17", food)),
+        assertError(client.putJson(path, edit(UUID.randomUUID().toString(), "Base", "30", 3, "2026-12-17", food, 0)),
                 "cardId", CARD);
 
         assertThat(read(client.get(path))).isEqualTo(created);
@@ -300,8 +299,8 @@ class PurchaseIT {
         archive(client, otherArchived, "Outro", 25, 5);
 
         var onCreate = client.postJson("/api/purchases", purchase(card, "Nova", "10", 1, "2026-12-17", food));
-        var edited = client.putJson(path, purchase(card, "Depois", "40", 2, "2026-12-17", food));
-        var switched = client.putJson(path, purchase(otherArchived, "Depois", "40", 2, "2026-12-17", food));
+        var edited = client.putJson(path, edit(card, "Depois", "40", 2, "2026-12-17", food, 0));
+        var switched = client.putJson(path, edit(otherArchived, "Depois", "40", 2, "2026-12-17", food, 1));
 
         assertError(onCreate, "cardId", ARCHIVED_CARD);
         assertThat(edited.statusCode()).as(edited.body()).isEqualTo(200);
@@ -321,7 +320,7 @@ class PurchaseIT {
                 .get("id").asString();
         var before = invoiceIdsByMonth(card);
 
-        var response = client.putJson("/api/purchases/" + id, purchase(card, "TV", "300", 2, "2026-12-17", food));
+        var response = client.putJson("/api/purchases/" + id, edit(card, "TV", "300", 2, "2026-12-17", food, 0));
 
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         var json = read(response);
@@ -344,7 +343,7 @@ class PurchaseIT {
                 .get("id").asString();
         client.postJson("/api/purchases", purchase(card, "Sofá", "90", 3, "2026-12-18", food));
 
-        var response = client.putJson("/api/purchases/" + id, purchase(card, "TV", "300", 2, "2026-12-17", food));
+        var response = client.putJson("/api/purchases/" + id, edit(card, "TV", "300", 2, "2026-12-17", food, 0));
 
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(invoices(card)).containsExactly(
@@ -361,7 +360,7 @@ class PurchaseIT {
         var id = read(client.postJson("/api/purchases", purchase(card, "TV", "200", 2, "2026-12-17", food)))
                 .get("id").asString();
 
-        var response = client.putJson("/api/purchases/" + id, purchase(card, "TV", "200", 2, "2026-12-20", food));
+        var response = client.putJson("/api/purchases/" + id, edit(card, "TV", "200", 2, "2026-12-20", food, 0));
 
         assertThat(installments(read(response))).containsExactly("1 100.00 2027-02", "2 100.00 2027-03");
         assertThat(invoices(card)).containsExactly(
@@ -378,7 +377,7 @@ class PurchaseIT {
         var id = read(client.postJson("/api/purchases", purchase(nubank, "TV", "300", 3, "2026-12-17", food)))
                 .get("id").asString();
 
-        var response = client.putJson("/api/purchases/" + id, purchase(inter, "TV", "300", 3, "2026-12-17", food));
+        var response = client.putJson("/api/purchases/" + id, edit(inter, "TV", "300", 3, "2026-12-17", food, 0));
 
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(read(response).get("cardId").asString()).isEqualTo(inter);
@@ -460,7 +459,7 @@ class PurchaseIT {
         var get = client.get(path);
         assertThat(get.statusCode()).isEqualTo(404);
         assertThat(read(get).get("detail").asString()).isEqualTo(NOT_FOUND);
-        assertThat(client.putJson(path, purchase(card, "X", "1", 1, "2026-12-17", food)).statusCode()).isEqualTo(404);
+        assertThat(client.putJson(path, edit(card, "X", "1", 1, "2026-12-17", food, 0)).statusCode()).isEqualTo(404);
         assertThat(client.delete(path).statusCode()).isEqualTo(404);
         assertThat(client.get("/api/purchases/not-a-uuid").statusCode()).isEqualTo(400);
     }
@@ -481,16 +480,16 @@ class PurchaseIT {
         var biaPath = "/api/purchases/" + biaPurchase.get("id").asString();
 
         assertThat(bia.get(path).statusCode()).isEqualTo(404);
-        assertThat(bia.putJson(path, purchase(biaCard, "Invadida", "1", 1, "2026-12-17", biaFood)).statusCode())
+        assertThat(bia.putJson(path, edit(biaCard, "Invadida", "1", 1, "2026-12-17", biaFood, 0)).statusCode())
                 .isEqualTo(404);
         assertThat(bia.delete(path).statusCode()).isEqualTo(404);
         assertError(bia.postJson("/api/purchases", purchase(anaCard, "Roubada", "1", 1, "2026-12-17", biaFood)),
                 "cardId", CARD);
         assertError(bia.postJson("/api/purchases", purchase(biaCard, "Roubada", "1", 1, "2026-12-17", anaFood)),
                 "categoryId", CATEGORY);
-        assertError(bia.putJson(biaPath, purchase(anaCard, "Da Bia", "10", 1, "2026-12-17", biaFood)), "cardId",
+        assertError(bia.putJson(biaPath, edit(anaCard, "Da Bia", "10", 1, "2026-12-17", biaFood, 0)), "cardId",
                 CARD);
-        assertError(bia.putJson(biaPath, purchase(biaCard, "Da Bia", "10", 1, "2026-12-17", anaFood)), "categoryId",
+        assertError(bia.putJson(biaPath, edit(biaCard, "Da Bia", "10", 1, "2026-12-17", anaFood, 0)), "categoryId",
                 CATEGORY);
 
         assertThat(read(ana.get(path))).isEqualTo(anaPurchase);
@@ -606,9 +605,10 @@ class PurchaseIT {
         return read(response).get("id").asString();
     }
 
+    /** The card was just created, so its version is 0. */
     private static void archive(ApiClient client, String cardId, String name, int closingDay, int dueDay) {
         var response = client.putJson("/api/cards/" + cardId, JSON.writeValueAsString(Map.of("name", name, "limit",
-                "5000.00", "closingDay", closingDay, "dueDay", dueDay, "archived", true)));
+                "5000.00", "closingDay", closingDay, "dueDay", dueDay, "archived", true, "version", 0)));
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
     }
 
@@ -616,7 +616,7 @@ class PurchaseIT {
         var id = read(client.postJson("/api/categories",
                 "{\"name\":\"" + name + "\",\"type\":\"EXPENSE\",\"color\":\"#112233\"}")).get("id").asString();
         var archived = client.putJson("/api/categories/" + id,
-                "{\"name\":\"" + name + "\",\"color\":\"#112233\",\"archived\":true}");
+                "{\"name\":\"" + name + "\",\"color\":\"#112233\",\"archived\":true,\"version\":0}");
         assertThat(archived.statusCode()).isEqualTo(200);
         return id;
     }
@@ -625,6 +625,13 @@ class PurchaseIT {
             String purchasedOn, String categoryId) {
         return JSON.writeValueAsString(Map.of("cardId", cardId, "description", description, "amount", amount,
                 "installmentCount", installmentCount, "purchasedOn", purchasedOn, "categoryId", categoryId));
+    }
+
+    /** The body of an edit made from the given version of the purchase. */
+    private static String edit(String cardId, String description, String amount, int installmentCount,
+            String purchasedOn, String categoryId, long version) {
+        return purchase(cardId, description, amount, installmentCount, purchasedOn, categoryId)
+                .replaceFirst("}$", ",\"version\":" + version + "}");
     }
 
     private static String without(String json, String field) throws Exception {

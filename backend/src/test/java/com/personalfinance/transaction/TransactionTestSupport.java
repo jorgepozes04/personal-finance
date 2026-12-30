@@ -42,6 +42,16 @@ public final class TransactionTestSupport {
                 ",\"settledOn\":" + (settledOn == null ? "null" : "\"" + settledOn + "\"") + "}");
     }
 
+    /** The body of an edit made from the given version of the transaction. */
+    public static String edit(String description, String amountJson, String dueOn, String categoryId, long version) {
+        return body(description, amountJson, dueOn, categoryId).replaceFirst("}$", ",\"version\":" + version + "}");
+    }
+
+    /** The current version of the transaction, as a form that loads it now would send. */
+    public static long version(ApiClient client, Object id) {
+        return JSON.readTree(client.get("/api/transactions/" + id).body()).get("version").asLong();
+    }
+
     public static JsonNode create(ApiClient client, String description, String amount, String dueOn, String categoryId)
             throws Exception {
         var response = client.postJson("/api/transactions", body(description, "\"" + amount + "\"", dueOn, categoryId));

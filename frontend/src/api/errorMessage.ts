@@ -1,7 +1,10 @@
-import { ApiError } from './client'
+import { ApiError, isUncertainWrite } from './client'
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError && error.detail) return error.detail
+  if (isUncertainWrite(error)) {
+    return 'Não foi possível confirmar se a alteração foi salva. Confira a lista antes de tentar de novo.'
+  }
   return 'Não foi possível concluir. Tente novamente.'
 }
 

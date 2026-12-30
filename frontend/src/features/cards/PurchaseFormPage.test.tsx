@@ -9,10 +9,13 @@ import {
   deferred,
   json,
   networkFailure,
+  status,
   queryClient,
   renderLoggedIn,
   routes,
   type UserEvents,
+  STALE_MESSAGE,
+  staleVersion,
 } from '../../test/renderApp'
 
 const visa: Card = {
@@ -23,13 +26,14 @@ const visa: Card = {
   closingDay: 25,
   dueDay: 5,
   archived: false,
+  version: 0,
 }
 const master: Card = { ...visa, id: 'k2', name: 'Master', closingDay: 3, dueDay: 10 }
 const old: Card = { ...visa, id: 'k3', name: 'Antigo', archived: true }
 
-const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
-const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false }
-const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true }
+const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
+const food: Category = { id: 'c3', name: 'Mercado', type: 'EXPENSE', color: '#f97316', archived: false, version: 0 }
+const gifts: Category = { id: 'c4', name: 'Presentes', type: 'EXPENSE', color: '#db2777', archived: true, version: 0 }
 
 const tv: Purchase = {
   id: 'p1',
@@ -45,6 +49,7 @@ const tv: Purchase = {
     { number: 2, amount: '100.00', invoiceId: 'i2', dueMonth: '2027-02' },
     { number: 3, amount: '100.00', invoiceId: 'i3', dueMonth: '2027-03' },
   ],
+  version: 1,
 }
 
 const CARDS = 'GET /api/cards'
@@ -340,6 +345,19 @@ describe('creating a purchase', () => {
 })
 
 describe('editing a purchase', () => {
+  it('keepsTheFormUsableWhenACategoryRefreshFails', async () => {
+    await openEdit()
+    routes[CATEGORIES] = status(502)
+
+    await queryClient.refetchQueries({ queryKey: ['categories'] })
+    await waitFor(() => expect(queryClient.getQueryState(['categories'])?.status).toBe('error'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(screen.getByLabelText('Categoria')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+    expect(screen.queryByText('Não foi possível carregar as categorias.')).not.toBeInTheDocument()
+  })
+
   it('fills the fields from the purchase', async () => {
     await openEdit()
 
@@ -387,8 +405,30 @@ describe('editing a purchase', () => {
         installmentCount: 2,
         purchasedOn: '2026-12-10',
         categoryId: 'c3',
+        version: 1,
       },
     ])
+  })
+
+  it('sends the version it loaded even after a background refresh brings a newer one', async () => {
+    routes[SAVE] = () => Response.json(tv)
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...tv, description: 'TV nova', version: 2 })
+
+    await queryClient.refetchQueries({ queryKey: ['purchase', 'p1'] })
+    await waitFor(() => expect(queryClient.getQueryData<Purchase>(['purchase', 'p1'])?.version).toBe(2))
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(bodiesOf(SAVE)).toHaveLength(1))
+    expect(bodiesOf(SAVE)[0]).toEqual({
+      cardId: 'k1',
+      description: 'TV',
+      amount: '300.00',
+      installmentCount: 3,
+      purchasedOn: '2026-12-10',
+      categoryId: 'c3',
+      version: 1,
+    })
   })
 
   it('deletes and returns to the card page', async () => {
@@ -460,5 +500,41 @@ describe('editing a purchase', () => {
     await openEdit()
 
     expect(screen.getByRole('link', { name: 'Voltar ao cartão' })).toHaveAttribute('href', '/cartoes/k1')
+  })
+})
+
+describe('a record that changed elsewhere', () => {
+  it('keeps what was typed on a stale version', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit()
+    routes[ONE] = () => Response.json({ ...tv, description: 'Televisão', amount: '450.00', version: 1 })
+
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(STALE_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Carregar a versão atual' })).toBeEnabled()
+    expect(countOf(ONE)).toBe(2)
+    expect(screen.getByLabelText('Descrição')).toHaveValue('TV novo')
+    expect(screen.getByLabelText('Valor total')).toHaveValue('300,00')
+  })
+
+  it('reloads the current version on request', async () => {
+    routes[SAVE] = staleVersion
+    const user = await openEdit({ ...tv, version: 0 })
+    await user.type(screen.getByLabelText('Descrição'), ' novo')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    routes[ONE] = () => Response.json({ ...tv, description: 'Televisão', amount: '450.00', version: 1 })
+
+    await user.click(screen.getByRole('button', { name: 'Carregar a versão atual' }))
+
+    await waitFor(() => expect(screen.getByLabelText('Valor total')).toHaveValue('450,00'))
+    expect(screen.getByLabelText('Descrição')).toHaveValue('Televisão')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await screen.findByRole('alert')
+    expect(bodiesOf(SAVE)).toHaveLength(2)
+    expect(bodiesOf(SAVE)[1]).toMatchObject({ version: 1 })
   })
 })

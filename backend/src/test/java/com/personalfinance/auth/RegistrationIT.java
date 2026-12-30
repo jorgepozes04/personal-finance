@@ -19,8 +19,7 @@ import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "logging.level.org.hibernate.orm.jdbc.error=OFF") // expected duplicate-key failures
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class RegistrationIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -98,6 +97,22 @@ class RegistrationIT {
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(JSON.readTree(response.body()).get("errors").get("password").asString())
                 .isEqualTo("A senha é longa demais.");
+    }
+
+    @Test
+    void rejectsTrivialPasswordsOnThePasswordField() throws Exception {
+        var client = new ApiClient(port);
+        var email = uniqueEmail();
+
+        var spaces = client.postJson("/api/auth/register", body("Ana", email, "         "));
+        var sameAsEmail = client.postJson("/api/auth/register", body("Ana", email, email.toUpperCase()));
+
+        assertThat(spaces.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(spaces.body()).get("errors").get("password").asString())
+                .isEqualTo("A senha não pode ter só espaços.");
+        assertThat(sameAsEmail.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(sameAsEmail.body()).get("errors").get("password").asString())
+                .isEqualTo("A senha não pode ser igual ao e-mail.");
     }
 
     @Test

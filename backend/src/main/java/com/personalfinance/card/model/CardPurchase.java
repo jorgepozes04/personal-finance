@@ -1,7 +1,6 @@
 package com.personalfinance.card.model;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -9,9 +8,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -68,9 +64,9 @@ public class CardPurchase {
     @Column(name = "purchased_on", nullable = false)
     private LocalDate purchasedOn;
 
-    @Generated(event = EventType.INSERT)
-    @Column(name = "created_at", insertable = false, updatable = false)
-    private Instant createdAt;
+    /** Grows when a value a person edits changes, so an edit made from an older version can be refused. */
+    @Column(nullable = false)
+    private long version;
 
     @OneToMany(mappedBy = "purchase", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("number")
@@ -83,11 +79,25 @@ public class CardPurchase {
     public CardPurchase(UUID userId, UUID cardId, Category category, String description, BigDecimal amount,
             int installmentCount, LocalDate purchasedOn) {
         this.userId = userId;
-        update(cardId, category, description, amount, installmentCount, purchasedOn);
+        assign(cardId, category, description, amount, installmentCount, purchasedOn);
     }
 
-    /** Changes the values only; the caller replaces the installments. */
+    /**
+     * Changes the values only; the caller replaces the installments. Increments the version when any value changes,
+     * the card and the category included.
+     */
     public void update(UUID cardId, Category category, String description, BigDecimal amount, int installmentCount,
+            LocalDate purchasedOn) {
+        var changed = !this.cardId.equals(cardId) || !this.category.getId().equals(category.getId())
+                || !this.description.equals(description) || this.amount.compareTo(amount) != 0
+                || this.installmentCount != installmentCount || !this.purchasedOn.equals(purchasedOn);
+        assign(cardId, category, description, amount, installmentCount, purchasedOn);
+        if (changed) {
+            version++;
+        }
+    }
+
+    private void assign(UUID cardId, Category category, String description, BigDecimal amount, int installmentCount,
             LocalDate purchasedOn) {
         if (category.getType() != CategoryType.EXPENSE) {
             throw new IllegalArgumentException("A purchase needs an expense category");
@@ -154,5 +164,9 @@ public class CardPurchase {
     /** By number. */
     public List<Installment> getInstallments() {
         return Collections.unmodifiableList(installments);
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

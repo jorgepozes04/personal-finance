@@ -1,12 +1,5 @@
 import { formatAmount } from './money'
-import { addMonths } from './dates'
-
-const pad = (value: number) => String(value).padStart(2, '0')
-
-const daysIn = (month: string) => {
-  const [year, number] = month.split('-').map(Number)
-  return new Date(Date.UTC(year, number, 0)).getUTCDate()
-}
+import { addMonths, daysIn, pad } from './dates'
 
 const dayIn = (month: string, day: number) => `${month}-${pad(Math.min(day, daysIn(month)))}`
 

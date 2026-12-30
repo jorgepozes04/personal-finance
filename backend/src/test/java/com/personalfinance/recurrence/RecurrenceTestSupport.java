@@ -24,6 +24,18 @@ public final class RecurrenceTestSupport {
                 + "\",\"endsOn\":" + (endsOn == null ? "null" : "\"" + endsOn + "\"") + "}";
     }
 
+    /** The body of an edit made from the given version of the rule. */
+    public static String edit(String description, String amount, int dayOfMonth, String categoryId, String startsOn,
+            String endsOn, long version) {
+        return body(description, amount, dayOfMonth, categoryId, startsOn, endsOn)
+                .replaceFirst("}$", ",\"version\":" + version + "}");
+    }
+
+    /** The current version of the rule, as a form that loads it now would send. */
+    public static long version(ApiClient client, Object ruleId) {
+        return JSON.readTree(client.get(RULES + "/" + ruleId).body()).get("version").asLong();
+    }
+
     /** Creates a rule and returns its id. */
     public static UUID create(ApiClient client, String description, int dayOfMonth, String categoryId, String startsOn,
             String endsOn) throws Exception {

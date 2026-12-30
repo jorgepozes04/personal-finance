@@ -27,6 +27,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER no .env (copie .env.example)}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env (copie .env.example)}
       DEMO_DATA: ${DEMO_DATA:-false}
+      SESSION_IDLE_TIMEOUT: ${SESSION_IDLE_TIMEOUT:-2h}
+      SESSION_MAX_AGE: ${SESSION_MAX_AGE:-12h}
     depends_on:
       postgres:
         condition: service_healthy
@@ -40,6 +42,8 @@ services:
   web:
     profiles: [app]
     build: ./frontend
+    environment:
+      REAL_IP_FROM: ${REAL_IP_FROM:-127.0.0.1/32}
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:80"
     depends_on:

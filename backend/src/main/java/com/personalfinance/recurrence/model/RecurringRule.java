@@ -1,14 +1,11 @@
 package com.personalfinance.recurrence.model;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -61,9 +58,9 @@ public class RecurringRule {
     @Column(name = "ends_on")
     private LocalDate endsOn;
 
-    @Generated(event = EventType.INSERT)
-    @Column(name = "created_at", insertable = false, updatable = false)
-    private Instant createdAt;
+    /** Grows when a value a person edits changes, so an edit made from an older version can be refused. */
+    @Column(nullable = false)
+    private long version;
 
     protected RecurringRule() {
     }
@@ -72,11 +69,25 @@ public class RecurringRule {
     public RecurringRule(UUID userId, Category category, String description, BigDecimal amount, int dayOfMonth,
             LocalDate startsOn, LocalDate endsOn) {
         this.userId = userId;
-        update(category, description, amount, dayOfMonth, startsOn, endsOn);
+        assign(category, description, amount, dayOfMonth, startsOn, endsOn);
     }
 
-    /** The values must already be validated: the amount has at most two decimals. */
+    /**
+     * The values must already be validated: the amount has at most two decimals. Increments the version when any value
+     * changes, the end included.
+     */
     public void update(Category category, String description, BigDecimal amount, int dayOfMonth, LocalDate startsOn,
+            LocalDate endsOn) {
+        var changed = !this.category.getId().equals(category.getId()) || !this.description.equals(description)
+                || this.amount.compareTo(amount) != 0 || this.dayOfMonth != dayOfMonth
+                || !this.startsOn.equals(startsOn) || !Objects.equals(this.endsOn, endsOn);
+        assign(category, description, amount, dayOfMonth, startsOn, endsOn);
+        if (changed) {
+            version++;
+        }
+    }
+
+    private void assign(Category category, String description, BigDecimal amount, int dayOfMonth, LocalDate startsOn,
             LocalDate endsOn) {
         this.category = category;
         this.type = category.getType();
@@ -126,5 +137,9 @@ public class RecurringRule {
 
     public LocalDate getEndsOn() {
         return endsOn;
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

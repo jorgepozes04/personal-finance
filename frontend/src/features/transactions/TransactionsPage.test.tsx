@@ -15,8 +15,8 @@ import {
   type UserEvents,
 } from '../../test/renderApp'
 
-const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false }
-const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false }
+const salary: Category = { id: 'c1', name: 'Salário', type: 'INCOME', color: '#16a34a', archived: false, version: 0 }
+const housing: Category = { id: 'c2', name: 'Moradia', type: 'EXPENSE', color: '#2563eb', archived: false, version: 0 }
 
 const rent: Transaction = {
   id: 't1',
@@ -27,6 +27,7 @@ const rent: Transaction = {
   status: 'PENDING',
   category: housing,
   ruleId: null,
+  version: 0,
 }
 const pay: Transaction = {
   id: 't2',
@@ -37,6 +38,7 @@ const pay: Transaction = {
   status: 'SETTLED',
   category: salary,
   ruleId: null,
+  version: 0,
 }
 
 const DECEMBER = 'GET /api/transactions?month=2026-12'
@@ -742,6 +744,26 @@ describe('invoices of the month', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
     expect(await screen.findByRole('link', { name: 'Nubank' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['some invoices', [nubank]],
+    ['no invoices', []],
+  ])('showsWhenRefreshingMonthInvoicesFails with %s', async (_, invoices) => {
+    routes[DECEMBER_INVOICES] = () => Response.json(invoices)
+    const user = await openList()
+    await waitFor(() => expect(screen.queryByText('Carregando faturas...')).not.toBeInTheDocument())
+    routes[DECEMBER_INVOICES] = status(502)
+    await queryClient.refetchQueries({ queryKey: ['invoices', '2026-12'] })
+
+    const section = await screen.findByRole('region', { name: 'Faturas' })
+    expect(within(section).getByRole('alert')).toHaveTextContent(OUTDATED)
+    expect(within(section).queryAllByRole('listitem')).toHaveLength(invoices.length)
+    routes[DECEMBER_INVOICES] = () => Response.json(invoices)
+    await user.click(within(section).getByRole('button', { name: 'Tentar novamente' }))
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: /dezembro/i })).toHaveFocus()
   })
 
   it('keeps the invoices when the transactions cannot be loaded', async () => {

@@ -89,12 +89,13 @@ public class DashboardRepository {
                   FROM (SELECT CAST(g AS date) AS month
                           FROM generate_series(CAST(:first AS timestamp), CAST(:last AS timestamp),
                                                INTERVAL '1 month') g) m
-                  LEFT JOIN (""" + ENTRIES + """
-                       ) e ON e.due_on >= m.month AND e.due_on < m.month + INTERVAL '1 month'
+                  LEFT JOIN (SELECT * FROM (""" + ENTRIES + """
+                       ) a WHERE a.due_on >= :first AND a.due_on < :end) e
+                    ON e.due_on >= m.month AND e.due_on < m.month + INTERVAL '1 month'
                  GROUP BY m.month
                  ORDER BY m.month
                 """)
-                .param("userId", userId).param("first", first).param("last", last)
+                .param("userId", userId).param("first", first).param("last", last).param("end", last.plusMonths(1))
                 .query((rs, row) -> {
                     var income = money(rs.getBigDecimal("income"));
                     var expense = money(rs.getBigDecimal("expense"));

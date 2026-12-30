@@ -599,7 +599,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/PurchaseRequest"
+                "$ref" : "#/components/schemas/UpdatePurchaseRequest"
               }
             }
           },
@@ -726,7 +726,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/RecurringRuleRequest"
+                "$ref" : "#/components/schemas/UpdateRecurringRuleRequest"
               }
             }
           },
@@ -1101,9 +1101,13 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "archived", "availableLimit", "closingDay", "dueDay", "id", "limit", "name" ]
+        "required" : [ "archived", "availableLimit", "closingDay", "dueDay", "id", "limit", "name", "version" ]
       },
       "CategoryExpenseResponse" : {
         "type" : "object",
@@ -1143,9 +1147,13 @@
           "type" : {
             "type" : "string",
             "enum" : [ "INCOME", "EXPENSE" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "archived", "color", "id", "name", "type" ]
+        "required" : [ "archived", "color", "id", "name", "type", "version" ]
       },
       "CreateCategoryRequest" : {
         "type" : "object",
@@ -1426,9 +1434,13 @@
           "purchasedOn" : {
             "type" : "string",
             "format" : "date"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "amount", "cardId", "category", "description", "id", "installmentCount", "installments", "locked", "purchasedOn" ]
+        "required" : [ "amount", "cardId", "category", "description", "id", "installmentCount", "installments", "locked", "purchasedOn", "version" ]
       },
       "RecurringRuleRequest" : {
         "type" : "object",
@@ -1490,9 +1502,13 @@
           "startsOn" : {
             "type" : "string",
             "format" : "date"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "amount", "category", "dayOfMonth", "description", "endsOn", "id", "startsOn" ]
+        "required" : [ "amount", "category", "dayOfMonth", "description", "endsOn", "id", "startsOn", "version" ]
       },
       "RegisterRequest" : {
         "type" : "object",
@@ -1588,9 +1604,13 @@
           "status" : {
             "type" : "string",
             "enum" : [ "PENDING", "SETTLED", "SKIPPED" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "amount", "category", "description", "dueOn", "id", "ruleId", "settledOn", "status" ]
+        "required" : [ "amount", "category", "description", "dueOn", "id", "ruleId", "settledOn", "status", "version" ]
       },
       "UpdateCardRequest" : {
         "type" : "object",
@@ -1618,9 +1638,13 @@
             "maxLength" : 60,
             "minLength" : 0,
             "pattern" : "[^\\p{Cc}]*"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "archived", "closingDay", "dueDay", "limit", "name" ]
+        "required" : [ "archived", "closingDay", "dueDay", "limit", "name", "version" ]
       },
       "UpdateCategoryRequest" : {
         "type" : "object",
@@ -1637,9 +1661,87 @@
             "maxLength" : 60,
             "minLength" : 0,
             "pattern" : "[^\\p{Cc}]*"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "archived", "color", "name" ]
+        "required" : [ "archived", "color", "name", "version" ]
+      },
+      "UpdatePurchaseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "cardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cc}]*"
+          },
+          "installmentCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 24,
+            "minimum" : 1
+          },
+          "purchasedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "amount", "cardId", "categoryId", "description", "installmentCount", "purchasedOn", "version" ]
+      },
+      "UpdateRecurringRuleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "dayOfMonth" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 31,
+            "minimum" : 1
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cc}]*"
+          },
+          "endsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "amount", "categoryId", "dayOfMonth", "description", "startsOn", "version" ]
       },
       "UpdateTransactionRequest" : {
         "type" : "object",
@@ -1660,9 +1762,13 @@
           "dueOn" : {
             "type" : "string",
             "format" : "date"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         },
-        "required" : [ "amount", "categoryId", "description", "dueOn" ]
+        "required" : [ "amount", "categoryId", "description", "dueOn", "version" ]
       },
       "UserResponse" : {
         "type" : "object",

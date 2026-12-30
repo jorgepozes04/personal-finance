@@ -4,6 +4,9 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch } from './api/client'
 import { RequireAuth } from './features/auth/RequireAuth'
+// The home page loads the chart on demand. Loaded up front so that no test pays for, or waits on, Recharts' first import.
+// Here and not in the setup file: a module loaded there can no longer be mocked, and HomePageChartLoad mocks this one.
+import './features/home/EvolutionChart'
 import { currentMonth } from './lib/dates'
 import {
   ana,
@@ -128,6 +131,16 @@ describe('login', () => {
     expect(queryClient.getQueryData(['probe'])).toBe('public')
   })
 
+  it('shows the message when login is throttled', async () => {
+    const detail = 'Muitas tentativas de entrar com este e-mail. Aguarde alguns minutos e tente de novo.'
+    routes['POST /api/auth/login'] = json(429, { status: 429, detail })
+    const user = renderApp('/entrar')
+
+    await submitLogin(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+  })
+
   it('reports a network failure', async () => {
     routes['POST /api/auth/login'] = networkFailure
     const user = renderApp('/entrar')
@@ -239,6 +252,16 @@ describe('registration', () => {
     await submitRegistration(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Já existe uma conta com este e-mail.')
+  })
+
+  it('shows the message when registrations are throttled', async () => {
+    const detail = 'Muitos cadastros feitos desta rede. Tente de novo mais tarde.'
+    routes['POST /api/auth/register'] = json(429, { status: 429, detail })
+    const user = renderApp('/cadastro')
+
+    await submitRegistration(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
   })
 })
 

@@ -2,7 +2,7 @@ package com.personalfinance.recurrence;
 
 import static com.personalfinance.RowLock.awaitWaiters;
 import static com.personalfinance.recurrence.RecurrenceTestSupport.RULES;
-import static com.personalfinance.recurrence.RecurrenceTestSupport.body;
+import static com.personalfinance.recurrence.RecurrenceTestSupport.edit;
 import static com.personalfinance.recurrence.RecurrenceTestSupport.userId;
 import static com.personalfinance.transaction.TransactionTestSupport.categoryId;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -72,7 +72,7 @@ class RecurringRuleConcurrencyIT {
         try (var executor = Executors.newCachedThreadPool();
                 var lock = new RowLock(dataSource, "transactions", marchId())) {
             var update = executor.submit(() -> client.putJson(RULES + "/" + ruleId,
-                    body("Aluguel", "20", 10, category, "2026-12-01", null)));
+                    edit("Aluguel", "20", 10, category, "2026-12-01", null, 0)));
             awaitWaiters(jdbcTemplate, "transactions", 1);
             lock.execute(SETTLE);
             lock.commit();

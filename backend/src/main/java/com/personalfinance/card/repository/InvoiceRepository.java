@@ -20,6 +20,7 @@ import com.personalfinance.card.model.InstallmentPlan.PlannedInstallment;
 import com.personalfinance.card.model.Installment;
 import com.personalfinance.card.model.Invoice;
 import com.personalfinance.card.model.InvoiceSummary;
+import com.personalfinance.shared.exception.ConcurrentChangeException;
 
 /**
  * Not a JpaRepository: owned tables must never be read by id alone (ADR 0004).
@@ -65,7 +66,7 @@ public interface InvoiceRepository extends Repository<Invoice, UUID> {
                 return byMonth;
             }
             if (attempt == LOCK_ATTEMPTS) {
-                throw new IllegalStateException("Invoices of card " + cardId + " keep disappearing");
+                throw new ConcurrentChangeException();
             }
         }
     }

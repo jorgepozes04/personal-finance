@@ -4,6 +4,7 @@ import static com.personalfinance.transaction.TransactionTestSupport.JSON;
 import static com.personalfinance.transaction.TransactionTestSupport.body;
 import static com.personalfinance.transaction.TransactionTestSupport.categoryId;
 import static com.personalfinance.transaction.TransactionTestSupport.create;
+import static com.personalfinance.transaction.TransactionTestSupport.edit;
 import static com.personalfinance.transaction.TransactionTestSupport.get;
 import static com.personalfinance.transaction.TransactionTestSupport.read;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -221,7 +222,7 @@ class TransactionIT {
         var salary = categoryId(client, "Salário");
 
         var response = client.putJson("/api/transactions/" + id,
-                body("Salário de janeiro", "\"5000.5\"", "2027-01-05", salary));
+                edit("Salário de janeiro", "\"5000.5\"", "2027-01-05", salary, 0));
 
         assertThat(response.statusCode()).isEqualTo(200);
         var updated = get(client, id);
@@ -245,11 +246,11 @@ class TransactionIT {
         var id = create(client, "Base", "10", "2026-12-05", category).get("id").asString();
         var path = "/api/transactions/" + id;
 
-        assertError(client.putJson(path, body("", "\"1\"", "2026-12-05", category)), "description",
+        assertError(client.putJson(path, edit("", "\"1\"", "2026-12-05", category, 0)), "description",
                 "Informe uma descrição.");
-        assertError(client.putJson(path, body("Ok", "\"0\"", "2026-12-05", category)), "amount", AMOUNT_MESSAGE);
-        assertError(client.putJson(path, body("Ok", "\"1\"", "0202-12-05", category)), "dueOn", DATE_MESSAGE);
-        assertError(client.putJson(path, body("Ok", "\"1\"", "2026-12-05", UUID.randomUUID().toString())),
+        assertError(client.putJson(path, edit("Ok", "\"0\"", "2026-12-05", category, 0)), "amount", AMOUNT_MESSAGE);
+        assertError(client.putJson(path, edit("Ok", "\"1\"", "0202-12-05", category, 0)), "dueOn", DATE_MESSAGE);
+        assertError(client.putJson(path, edit("Ok", "\"1\"", "2026-12-05", UUID.randomUUID().toString(), 0)),
                 "categoryId", CATEGORY_MESSAGE);
         assertThat(client.putJson(path, "{\"description\":").statusCode()).isEqualTo(400);
         assertThat(get(client, id).get("description").asString()).isEqualTo("Base");
@@ -262,7 +263,8 @@ class TransactionIT {
         var id = create(client, "Aluguel", "10", "2026-12-05", categoryId(client, "Moradia")).get("id").asString();
 
         var onCreate = client.postJson("/api/transactions", body("Nova", "\"1\"", "2026-12-05", archived));
-        var onSwitch = client.putJson("/api/transactions/" + id, body("Aluguel", "\"10\"", "2026-12-05", archived));
+        var onSwitch = client.putJson("/api/transactions/" + id,
+                edit("Aluguel", "\"10\"", "2026-12-05", archived, 0));
 
         assertError(onCreate, "categoryId", "Esta categoria está arquivada.");
         assertError(onSwitch, "categoryId", "Esta categoria está arquivada.");
@@ -276,9 +278,9 @@ class TransactionIT {
                 "{\"name\":\"Temporária\",\"type\":\"EXPENSE\",\"color\":\"#112233\"}").body()).get("id").asString();
         var id = create(client, "Antes", "10", "2026-12-05", category).get("id").asString();
         client.putJson("/api/categories/" + category,
-                "{\"name\":\"Temporária\",\"color\":\"#112233\",\"archived\":true}");
+                "{\"name\":\"Temporária\",\"color\":\"#112233\",\"archived\":true,\"version\":0}");
 
-        var response = client.putJson("/api/transactions/" + id, body("Depois", "\"20\"", "2026-12-06", category));
+        var response = client.putJson("/api/transactions/" + id, edit("Depois", "\"20\"", "2026-12-06", category, 0));
 
         assertThat(response.statusCode()).isEqualTo(200);
         var updated = get(client, id);
@@ -309,7 +311,7 @@ class TransactionIT {
         var category = categoryId(client, "Moradia");
 
         assertThat(client.get("/api/transactions/" + id).statusCode()).isEqualTo(404);
-        var update = client.putJson("/api/transactions/" + id, body("X", "\"1\"", "2026-12-05", category));
+        var update = client.putJson("/api/transactions/" + id, edit("X", "\"1\"", "2026-12-05", category, 0));
         assertThat(update.statusCode()).isEqualTo(404);
         assertThat(read(update).get("detail").asString()).isEqualTo("Lançamento não encontrado.");
         assertThat(client.delete("/api/transactions/" + id).statusCode()).isEqualTo(404);
@@ -328,14 +330,14 @@ class TransactionIT {
 
         assertThat(descriptions(bia, "2026-12")).containsExactly("Da Bia");
         assertThat(bia.get(path).statusCode()).isEqualTo(404);
-        assertThat(bia.putJson(path, body("Invadida", "\"1\"", "2026-12-06", biaCategory)).statusCode())
+        assertThat(bia.putJson(path, edit("Invadida", "\"1\"", "2026-12-06", biaCategory, 0)).statusCode())
                 .isEqualTo(404);
         assertThat(bia.delete(path).statusCode()).isEqualTo(404);
         assertThat(bia.putJson(path + "/settlement", "{\"settledOn\":\"2026-12-05\"}").statusCode()).isEqualTo(404);
         assertThat(bia.delete(path + "/settlement").statusCode()).isEqualTo(404);
         assertError(bia.postJson("/api/transactions", body("Roubada", "\"1\"", "2026-12-05", anaCategory)),
                 "categoryId", CATEGORY_MESSAGE);
-        assertError(bia.putJson("/api/transactions/" + biaId, body("Da Bia", "\"1\"", "2026-12-05", anaCategory)),
+        assertError(bia.putJson("/api/transactions/" + biaId, edit("Da Bia", "\"1\"", "2026-12-05", anaCategory, 0)),
                 "categoryId", CATEGORY_MESSAGE);
 
         var unchanged = get(ana, id);
@@ -407,7 +409,7 @@ class TransactionIT {
         var id = JSON.readTree(client.postJson("/api/categories",
                 "{\"name\":\"" + name + "\",\"type\":\"EXPENSE\",\"color\":\"#112233\"}").body()).get("id").asString();
         var archived = client.putJson("/api/categories/" + id,
-                "{\"name\":\"" + name + "\",\"color\":\"#112233\",\"archived\":true}");
+                "{\"name\":\"" + name + "\",\"color\":\"#112233\",\"archived\":true,\"version\":0}");
         assertThat(archived.statusCode()).isEqualTo(200);
         return id;
     }

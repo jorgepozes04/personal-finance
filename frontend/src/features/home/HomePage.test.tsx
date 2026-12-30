@@ -1,4 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
+// The page loads the chart on demand. Loaded up front so that no wait is timed against Recharts' first import.
+import './EvolutionChart'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Agenda, AgendaItem, CategoryExpense, EvolutionMonth, Summary } from '../../api/dashboard'
 import { countOf, deferred, networkFailure, queryClient, renderLoggedIn, requests, routes } from '../../test/renderApp'
@@ -198,7 +200,7 @@ describe('HomePage', () => {
     const user = await renderLoggedIn('/')
 
     expect(await screen.findByRole('heading', { name: 'Últimos 12 meses' })).toBeInTheDocument()
-    await user.click(screen.getByText('Ver tabela'))
+    await user.click(await screen.findByText('Ver tabela'))
     const table = screen.getByRole('table', { name: 'Últimos 12 meses' })
     expect(within(table).getByText('nov/2026')).toBeInTheDocument()
     expect(within(table).getByText('R$ 3.100,00')).toBeInTheDocument()

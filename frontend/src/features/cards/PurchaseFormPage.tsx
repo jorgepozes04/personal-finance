@@ -2,15 +2,18 @@ import { useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import type { Card } from '../../api/cards'
-import { ApiError, isNotFound } from '../../api/client'
+import { ApiError, isNotFound, isStaleVersion } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import { createPurchase, deletePurchase, updatePurchase, type Purchase, type PurchaseInput } from '../../api/purchases'
 import { AmountField } from '../../components/AmountField'
 import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
+import { LoadError } from '../../components/LoadError'
 import { SelectField } from '../../components/SelectField'
 import { FormField } from '../../components/FormField'
+import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
+import { useReload } from '../../components/useReload'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { formatDate, formatMonth, INVALID_DATE, parseDate, today } from '../../lib/dates'
 import { firstInvoice, installmentHint, splitInstallments } from '../../lib/invoicePreview'
@@ -27,6 +30,8 @@ const COUNTS = Array.from({ length: 24 }, (_, index) => index + 1)
 // The fields checked before sending, in the order of the form.
 const CHECKED_FIELDS = ['cardId', 'amount', 'purchasedOn', 'installmentCount'] as const
 type CheckedField = (typeof CHECKED_FIELDS)[number]
+
+const LOAD_FAILED = 'Não foi possível carregar a compra.'
 
 function BackLink({ cardId }: { cardId?: string }) {
   return (
@@ -48,9 +53,9 @@ function DeletePurchase({ purchase }: { purchase: Purchase }) {
   )
 }
 
-type FormProps = { cards: Card[]; purchase?: Purchase; initialCardId?: string }
+type FormProps = { cards: Card[]; purchase?: Purchase; initialCardId?: string; reload?: Reload }
 
-function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
+function PurchaseForm({ cards, purchase, initialCardId = '', reload }: FormProps) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const categories = useCategories()
@@ -60,8 +65,14 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
   const [amount, setAmount] = useState<string | null>(purchase?.amount ?? null)
   const [purchasedOn, setPurchasedOn] = useState(purchase?.purchasedOn ?? today())
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
+  // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
+  // must stay the opened ones until a reload is asked for.
+  const [loaded] = useState(purchase)
+  // The page decides between update and create: an edit that lost what it opened with fails, never creates.
   const save = usePurchaseMutation((input: PurchaseInput) =>
-    purchase ? updatePurchase(purchase.id, input) : createPurchase(input),
+    purchase
+      ? updatePurchase(purchase.id, { ...input, version: loaded!.version })
+      : createPurchase(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)
   // After the one above, so that a refused field takes the focus from the button.
@@ -69,7 +80,7 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
 
   const locked = purchase?.locked ?? false
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
-  const categoryShown = categories.isSuccess
+  const categoryShown = categories.data !== undefined
   const general = generalError(save.error, [
     ...CHECKED_FIELDS,
     'description',
@@ -142,8 +153,12 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
+        {reload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} {...reload} />
+        ) : (
+          general && <p role="alert" className="text-red-700">{general}</p>
+        )}
         <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">
-          {general && <p role="alert" className="text-red-700">{general}</p>}
           <SelectField
             label="Cartão"
             name="cardId"
@@ -166,13 +181,13 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
             label="Descrição"
             name="description"
             autoComplete="off"
-            defaultValue={purchase?.description}
+            defaultValue={loaded?.description}
             error={fieldErrors.description}
           />
           <AmountField
             label="Valor total"
             name="amount"
-            amount={purchase?.amount}
+            amount={loaded?.amount}
             error={checked('amount')}
             onEdit={readAmount}
           />
@@ -194,7 +209,7 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
           <DateField
             label="Data da compra"
             name="purchasedOn"
-            date={purchase?.purchasedOn ?? today()}
+            date={loaded?.purchasedOn ?? today()}
             max={today()}
             hint={invoiceHint}
             error={checked('purchasedOn')}
@@ -212,22 +227,13 @@ function PurchaseForm({ cards, purchase, initialCardId = '' }: FormProps) {
             onChange={setCategoryId}
           />
           {!locked && (
-            <Button ref={submit} type="submit" disabled={save.isPending || !categories.isSuccess}>
+            <Button ref={submit} type="submit" disabled={save.isPending || !categories.data}>
               Salvar
             </Button>
           )}
         </fieldset>
       </form>
       {purchase && !locked && <DeletePurchase purchase={purchase} />}
-    </div>
-  )
-}
-
-function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="flex flex-col items-start gap-4">
-      <p role="alert">{message}</p>
-      <Button onClick={onRetry}>Tentar novamente</Button>
     </div>
   )
 }
@@ -258,19 +264,29 @@ function EditPurchase({ id }: { id: string }) {
   const purchase = usePurchase(id)
   const cards = useCards()
 
+  const { reloads, notice } = useReload(purchase.refetch, LOAD_FAILED)
+
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
-  if (purchase.data && cards.data) return <PurchaseForm key={purchase.data.id} cards={cards.data} purchase={purchase.data} />
+  if (purchase.data && cards.data) {
+    return (
+      <PurchaseForm
+        key={`${purchase.data.id}-${reloads}`}
+        cards={cards.data}
+        purchase={purchase.data}
+        reload={notice}
+      />
+    )
+  }
   if (purchase.isPending || (!purchase.error && cards.isPending)) return <p role="status">Carregando...</p>
   if (isNotFound(purchase.error)) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">{errorMessage(purchase.error)}</p>
+      <LoadError message={errorMessage(purchase.error)}>
         <BackLink />
-      </div>
+      </LoadError>
     )
   }
   if (purchase.error) {
-    return <LoadError message="Não foi possível carregar a compra." onRetry={() => void purchase.refetch()} />
+    return <LoadError message={LOAD_FAILED} onRetry={() => void purchase.refetch()} />
   }
   return <LoadError message="Não foi possível carregar os cartões." onRetry={() => void cards.refetch()} />
 }

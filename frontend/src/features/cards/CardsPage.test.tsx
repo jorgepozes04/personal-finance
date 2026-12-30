@@ -11,6 +11,7 @@ const visa: Card = {
   closingDay: 25,
   dueDay: 5,
   archived: false,
+  version: 0,
 }
 const old: Card = { ...visa, id: 'k2', name: 'Antigo', archived: true }
 

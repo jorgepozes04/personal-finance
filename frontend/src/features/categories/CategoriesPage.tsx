@@ -2,17 +2,24 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { updateCategory, type Category } from '../../api/categories'
 import { errorMessage } from '../../api/errorMessage'
+import { LoadError } from '../../components/LoadError'
 import { RefreshError } from '../../components/RefreshError'
+import type { Reload } from '../../components/StaleVersionNotice'
+import { useReload } from '../../components/useReload'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { CreateCategoryForm, EditCategoryForm } from './CategoryForm'
 import { useCategories, useCategoryMutation } from './useCategories'
 
 const ARCHIVED_FOCUS = 'archived'
+const LOAD_FAILED = 'Não foi possível carregar as categorias.'
 const editFocus = (category: Category) => `edit-${category.id}`
 
 type RowProps = {
   category: Category
   editing: boolean
+  // Changes when the edit form has to be filled again.
+  reloads: number
+  reload: Reload
   focusAfter: (key: string) => void
   onEdit: () => void
   onCancel: () => void
@@ -26,10 +33,10 @@ function Name({ children }: { children: string }) {
   return <span className="min-w-0 flex-1 break-words">{children}</span>
 }
 
-// PUT replaces everything, so the current name and color go along.
+// PUT replaces everything, so the current name and color go along, with the version they came from.
 function useArchive(category: Category, archived: boolean) {
   return useCategoryMutation(() =>
-    updateCategory(category.id, { name: category.name, color: category.color, archived }),
+    updateCategory(category.id, { name: category.name, color: category.color, archived, version: category.version }),
   )
 }
 
@@ -37,7 +44,7 @@ function ArchiveError({ error }: { error: unknown }) {
   return error ? <p role="alert" className="basis-full text-red-700">{errorMessage(error)}</p> : null
 }
 
-function ActiveRow({ category, editing, focusAfter, onEdit, onCancel }: RowProps) {
+function ActiveRow({ category, editing, reloads, reload, focusAfter, onEdit, onCancel }: RowProps) {
   const archive = useArchive(category, true)
   const { ref, remember } = useRestoreFocus<HTMLButtonElement>(archive.isPending)
 
@@ -45,7 +52,9 @@ function ActiveRow({ category, editing, focusAfter, onEdit, onCancel }: RowProps
     return (
       <li className="py-3">
         <EditCategoryForm
+          key={`${category.id}-${reloads}`}
           category={category}
+          reload={reload}
           onSaved={() => {
             focusAfter(editFocus(category))
             onCancel()
@@ -121,6 +130,7 @@ export function CategoriesPage() {
   const { data: categories, isPending, isRefetchError, refetch } = useCategories()
   const [editingId, setEditingId] = useState<string>()
   const [pendingFocus, setPendingFocus] = useState<string>()
+  const { reloads, notice, reset } = useReload(refetch, LOAD_FAILED)
   const page = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -136,12 +146,7 @@ export function CategoriesPage() {
   if (isPending) return <p role="status">Carregando...</p>
   // With data, a failed refresh keeps the screen, and what was typed in it.
   if (!categories) {
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar as categorias.</p>
-        <Button onClick={() => void refetch()}>Tentar novamente</Button>
-      </div>
-    )
+    return <LoadError message={LOAD_FAILED} onRetry={() => void refetch()} />
   }
 
   const active = categories.filter((category) => !category.archived)
@@ -161,8 +166,13 @@ export function CategoriesPage() {
                 key={category.id}
                 category={category}
                 editing={editingId === category.id}
+                reloads={reloads}
+                reload={notice}
                 focusAfter={setPendingFocus}
-                onEdit={() => setEditingId(category.id)}
+                onEdit={() => {
+                  reset()
+                  setEditingId(category.id)
+                }}
                 onCancel={() => setEditingId(undefined)}
               />
             ))}

@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import com.personalfinance.category.model.CategoryColors;
+import com.personalfinance.shared.validation.FieldMessages;
 import com.personalfinance.shared.validation.NoControlCharacters;
 
 public record UpdateCategoryRequest(
@@ -19,7 +20,10 @@ public record UpdateCategoryRequest(
         String color,
 
         @NotNull(message = "Informe se a categoria está arquivada.")
-        Boolean archived) {
+        Boolean archived,
+
+        @NotNull(message = FieldMessages.VERSION)
+        Long version) {
 
     public UpdateCategoryRequest {
         name = name == null ? null : name.strip();

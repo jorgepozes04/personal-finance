@@ -1,10 +1,11 @@
-import { useEffect, useRef, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { createCategory, updateCategory, type Category } from '../../api/categories'
-import { ApiError } from '../../api/client'
-import { generalError } from '../../api/errorMessage'
+import { ApiError, isStaleVersion } from '../../api/client'
+import { errorMessage, generalError } from '../../api/errorMessage'
 import { FormField } from '../../components/FormField'
 import { SelectField } from '../../components/SelectField'
+import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useCategoryMutation } from './useCategories'
 
@@ -60,12 +61,15 @@ export function CreateCategoryForm() {
   )
 }
 
-type EditProps = { category: Category; onSaved: () => void; onCancel: () => void }
+type EditProps = { category: Category; onSaved: () => void; onCancel: () => void; reload: Reload }
 
-export function EditCategoryForm({ category, onSaved, onCancel }: EditProps) {
+export function EditCategoryForm({ category, onSaved, onCancel, reload }: EditProps) {
   const formRef = useRef<HTMLFormElement>(null)
+  // The category as the form opened it. A background refresh changes the prop, but the fields and the version sent
+  // must stay the opened ones until a reload is asked for.
+  const [loaded] = useState(category)
   const update = useCategoryMutation((input: { name: string; color: string }) =>
-    updateCategory(category.id, { ...input, archived: category.archived }),
+    updateCategory(category.id, { ...input, archived: loaded.archived, version: loaded.version }),
   )
   const fieldErrors = fieldErrorsOf(update.error)
   useFocusFirstInvalid(formRef, update.error)
@@ -87,13 +91,17 @@ export function EditCategoryForm({ category, onSaved, onCancel }: EditProps) {
     <form
       ref={formRef}
       noValidate
-      aria-label={`Editar ${category.name}`}
+      aria-label={`Editar ${loaded.name}`}
       onSubmit={handleSubmit}
       className="flex min-w-0 flex-col gap-4"
     >
-      <GeneralError error={update.error} fields={['name', 'color']} />
-      <FormField label="Nome" name="name" autoComplete="off" defaultValue={category.name} error={fieldErrors.name} />
-      <FormField label="Cor" name="color" type="color" defaultValue={category.color} error={fieldErrors.color} />
+      {isStaleVersion(update.error) ? (
+        <StaleVersionNotice message={errorMessage(update.error)} {...reload} />
+      ) : (
+        <GeneralError error={update.error} fields={['name', 'color']} />
+      )}
+      <FormField label="Nome" name="name" autoComplete="off" defaultValue={loaded.name} error={fieldErrors.name} />
+      <FormField label="Cor" name="color" type="color" defaultValue={loaded.color} error={fieldErrors.color} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={update.isPending}>Salvar</Button>
         <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>

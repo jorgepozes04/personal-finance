@@ -396,6 +396,8 @@ export interface components {
             id: string;
             limit: string;
             name: string;
+            /** Format: int64 */
+            version: number;
         };
         CategoryExpenseResponse: {
             amount: string;
@@ -412,6 +414,8 @@ export interface components {
             name: string;
             /** @enum {string} */
             type: "INCOME" | "EXPENSE";
+            /** Format: int64 */
+            version: number;
         };
         CreateCategoryRequest: {
             color: string;
@@ -521,6 +525,8 @@ export interface components {
             locked: boolean;
             /** Format: date */
             purchasedOn: string;
+            /** Format: int64 */
+            version: number;
         };
         RecurringRuleRequest: {
             amount: string;
@@ -546,6 +552,8 @@ export interface components {
             id: string;
             /** Format: date */
             startsOn: string;
+            /** Format: int64 */
+            version: number;
         };
         RegisterRequest: {
             /** Format: email */
@@ -581,6 +589,8 @@ export interface components {
             settledOn: string | null;
             /** @enum {string} */
             status: "PENDING" | "SETTLED" | "SKIPPED";
+            /** Format: int64 */
+            version: number;
         };
         UpdateCardRequest: {
             archived: boolean;
@@ -590,11 +600,43 @@ export interface components {
             dueDay: number;
             limit: string;
             name: string;
+            /** Format: int64 */
+            version: number;
         };
         UpdateCategoryRequest: {
             archived: boolean;
             color: string;
             name: string;
+            /** Format: int64 */
+            version: number;
+        };
+        UpdatePurchaseRequest: {
+            amount: string;
+            /** Format: uuid */
+            cardId: string;
+            /** Format: uuid */
+            categoryId: string;
+            description: string;
+            /** Format: int32 */
+            installmentCount: number;
+            /** Format: date */
+            purchasedOn: string;
+            /** Format: int64 */
+            version: number;
+        };
+        UpdateRecurringRuleRequest: {
+            amount: string;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: int32 */
+            dayOfMonth: number;
+            description: string;
+            /** Format: date */
+            endsOn?: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: int64 */
+            version: number;
         };
         UpdateTransactionRequest: {
             amount: string;
@@ -603,6 +645,8 @@ export interface components {
             description: string;
             /** Format: date */
             dueOn: string;
+            /** Format: int64 */
+            version: number;
         };
         UserResponse: {
             email: string;
@@ -1102,7 +1146,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PurchaseRequest"];
+                "application/json": components["schemas"]["UpdatePurchaseRequest"];
             };
         };
         responses: {
@@ -1214,7 +1258,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecurringRuleRequest"];
+                "application/json": components["schemas"]["UpdateRecurringRuleRequest"];
             };
         };
         responses: {

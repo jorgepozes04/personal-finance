@@ -1,9 +1,7 @@
 package com.personalfinance.recurrence.service;
 
-import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -11,11 +9,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.personalfinance.category.service.CategoryService;
 import com.personalfinance.recurrence.dto.RecurringRuleRequest;
+import com.personalfinance.recurrence.dto.UpdateRecurringRuleRequest;
 import com.personalfinance.recurrence.model.RecurringRule;
 import com.personalfinance.recurrence.repository.RecurringRuleRepository;
 import com.personalfinance.recurrence.validation.RecurringRuleMessages;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
+import com.personalfinance.shared.exception.StaleVersionException;
+import com.personalfinance.shared.text.PortugueseOrder;
 
 @Service
 public class RecurringRuleService {
@@ -34,11 +35,9 @@ public class RecurringRuleService {
     /** By day, then description ignoring case. Sorted here because the database does not order accents. */
     @Transactional(readOnly = true)
     public List<RecurringRule> list(UUID userId) {
-        var collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
-        collator.setStrength(Collator.SECONDARY);
         return rules.findByUserId(userId).stream()
                 .sorted(Comparator.comparingInt(RecurringRule::getDayOfMonth)
-                        .thenComparing(RecurringRule::getDescription, collator)
+                        .thenComparing(RecurringRule::getDescription, PortugueseOrder.ignoringCase())
                         .thenComparing(RecurringRule::getId))
                 .toList();
     }
@@ -61,10 +60,14 @@ public class RecurringRuleService {
         return rule;
     }
 
-    /** Locks the rule first, then its occurrences. All of them change together or not at all. */
+    /**
+     * Locks the rule first, then its occurrences. All of them change together or not at all. An edit from an older
+     * version of the rule changes nothing.
+     */
     @Transactional
-    public RecurringRule update(UUID userId, UUID id, RecurringRuleRequest request) {
+    public RecurringRule update(UUID userId, UUID id, UpdateRecurringRuleRequest request) {
         var rule = findForUpdate(userId, id);
+        StaleVersionException.check(rule.getVersion(), request.version());
         var category = categories.requireUsable(userId, request.categoryId(), rule.getCategory());
         rule.update(category, request.description(), request.amount(), request.dayOfMonth(), request.startsOn(),
                 request.endsOn());

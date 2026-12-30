@@ -20,6 +20,7 @@ import jakarta.validation.Valid;
 import com.personalfinance.auth.security.AuthenticatedUser;
 import com.personalfinance.recurrence.dto.RecurringRuleRequest;
 import com.personalfinance.recurrence.dto.RecurringRuleResponse;
+import com.personalfinance.recurrence.dto.UpdateRecurringRuleRequest;
 import com.personalfinance.recurrence.service.RecurringRuleService;
 
 @RestController
@@ -50,10 +51,13 @@ public class RecurringRuleController {
         return RecurringRuleResponse.from(service.create(user.id(), request));
     }
 
-    /** Also updates the pending occurrences from the current month on, except the adjusted ones. */
+    /**
+     * Also updates the pending occurrences from the current month on, except the adjusted ones. An edit from an older
+     * version answers 409 with the code STALE_VERSION.
+     */
     @PutMapping("/{id}")
     public RecurringRuleResponse updateRecurringRule(@AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable UUID id, @Valid @RequestBody RecurringRuleRequest request) {
+            @PathVariable UUID id, @Valid @RequestBody UpdateRecurringRuleRequest request) {
         return RecurringRuleResponse.from(service.update(user.id(), id, request));
     }
 

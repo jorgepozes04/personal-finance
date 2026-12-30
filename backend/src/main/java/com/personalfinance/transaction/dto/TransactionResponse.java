@@ -18,11 +18,13 @@ public record TransactionResponse(
         LocalDate settledOn,
         TransactionStatus status,
         CategoryResponse category,
-        UUID ruleId) {
+        UUID ruleId,
+        long version) {
 
     public static TransactionResponse from(Transaction transaction) {
         return new TransactionResponse(transaction.getId(), transaction.getDescription(), transaction.getAmount(),
                 transaction.getDueOn(), transaction.getSettledOn(), transaction.getStatus(),
-                CategoryResponse.from(transaction.getCategory()), transaction.getRuleId());
+                CategoryResponse.from(transaction.getCategory()), transaction.getRuleId(),
+                transaction.getVersion());
     }
 }

@@ -7,7 +7,6 @@ export function ServerStatus() {
   const { data: online, isPending, isError } = useQuery({
     queryKey: ['health'],
     queryFn: fetchHealth,
-    retry: false,
     refetchInterval: REFRESH_INTERVAL_MS,
   })
 

@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 import com.personalfinance.auth.security.AuthenticatedUser;
 import com.personalfinance.card.dto.PurchaseRequest;
 import com.personalfinance.card.dto.PurchaseResponse;
+import com.personalfinance.card.dto.UpdatePurchaseRequest;
 import com.personalfinance.card.service.PurchaseService;
 
 @RestController
@@ -43,10 +44,10 @@ public class PurchaseController {
         return PurchaseResponse.from(service.create(user.id(), request));
     }
 
-    /** Replaces the installments. */
+    /** Replaces the installments. An edit from an older version answers 409 with the code STALE_VERSION. */
     @PutMapping("/{id}")
     public PurchaseResponse updatePurchase(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
-            @Valid @RequestBody PurchaseRequest request) {
+            @Valid @RequestBody UpdatePurchaseRequest request) {
         return PurchaseResponse.from(service.update(user.id(), id, request));
     }
 

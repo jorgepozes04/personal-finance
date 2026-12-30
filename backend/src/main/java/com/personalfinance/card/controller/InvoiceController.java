@@ -20,7 +20,6 @@ import com.personalfinance.card.dto.InvoiceDetailResponse;
 import com.personalfinance.card.dto.InvoiceResponse;
 import com.personalfinance.card.dto.PaymentRequest;
 import com.personalfinance.card.service.InvoiceService;
-import com.personalfinance.shared.exception.UnreadableRequestException;
 import com.personalfinance.shared.validation.SupportedDates;
 
 @RestController
@@ -42,9 +41,7 @@ public class InvoiceController {
     @GetMapping("/api/invoices")
     public List<InvoiceResponse> listInvoices(@AuthenticationPrincipal AuthenticatedUser user,
             @RequestParam YearMonth month) {
-        if (!SupportedDates.contains(month) || !SupportedDates.contains(month.atEndOfMonth())) {
-            throw new UnreadableRequestException();
-        }
+        SupportedDates.require(month);
         return service.listByMonth(user.id(), month);
     }
 

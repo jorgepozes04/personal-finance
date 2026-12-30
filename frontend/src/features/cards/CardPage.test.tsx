@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Card } from '../../api/cards'
 import type { Invoice } from '../../api/invoices'
-import { countOf, json, networkFailure, queryClient, renderLoggedIn, routes } from '../../test/renderApp'
+import { countOf, json, networkFailure, queryClient, renderLoggedIn, routes, status } from '../../test/renderApp'
 
 const visa: Card = {
   id: 'k1',
@@ -12,6 +12,7 @@ const visa: Card = {
   closingDay: 25,
   dueDay: 5,
   archived: false,
+  version: 0,
 }
 
 function invoice(id: string, dueMonth: string, status: Invoice['status'], total: string): Invoice {
@@ -45,6 +46,8 @@ async function open(invoices: Invoice[] = [january], card: Card = visa) {
   await waitFor(() => expect(screen.queryByText('Carregando faturas...')).not.toBeInTheDocument())
   return user
 }
+
+const OUTDATED = 'Não foi possível atualizar. Os dados podem estar desatualizados.'
 
 const plain = (element: HTMLElement) => element.textContent?.replaceAll('\u00a0', ' ')
 
@@ -141,5 +144,33 @@ describe('card page', () => {
     expect(await screen.findByRole('link', { name: 'Fatura de janeiro de 2027' })).toBeInTheDocument()
     expect(countOf(INVOICES)).toBe(2)
     expect(queryClient.getQueryState(['invoices', 'card', 'k1'])?.status).toBe('success')
+  })
+
+  it('showsWhenRefreshingTheCardFails', async () => {
+    const user = await open()
+    routes[CARD] = status(502)
+    await queryClient.refetchQueries({ queryKey: ['card', 'k1'] })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(OUTDATED)
+    expect(screen.getByRole('heading', { name: 'Visa' })).toBeInTheDocument()
+    routes[CARD] = () => Response.json(visa)
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Visa' })).toHaveFocus()
+  })
+
+  it('warns when refreshing the invoices fails, and keeps them on screen', async () => {
+    const user = await open()
+    routes[INVOICES] = status(502)
+    await queryClient.refetchQueries({ queryKey: ['invoices', 'card', 'k1'] })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(OUTDATED)
+    expect(screen.getByRole('link', { name: 'Fatura de janeiro de 2027' })).toBeInTheDocument()
+    routes[INVOICES] = () => Response.json([january])
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Faturas' })).toHaveFocus()
   })
 })

@@ -2,12 +2,15 @@ import { useRef, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { createCard, deleteCard, updateCard, type Card, type CreateCardInput } from '../../api/cards'
-import { ApiError, isNotFound } from '../../api/client'
+import { ApiError, isNotFound, isStaleVersion } from '../../api/client'
 import { errorMessage, generalError } from '../../api/errorMessage'
 import { AmountField } from '../../components/AmountField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
+import { LoadError } from '../../components/LoadError'
+import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
+import { useReload } from '../../components/useReload'
 import { useRestoreFocus } from '../../components/useRestoreFocus'
 import { INVALID_AMOUNT, parseAmount } from '../../lib/money'
 import { useCard, useCardMutation } from './useCards'
@@ -24,6 +27,8 @@ function parseDay(text: string): number | null {
   const day = Number(clean)
   return day >= 1 && day <= 31 ? day : null
 }
+
+const LOAD_FAILED = 'Não foi possível carregar o cartão.'
 
 function BackLink() {
   return (
@@ -45,12 +50,18 @@ function DeleteCard({ card }: { card: Card }) {
   )
 }
 
-function CardForm({ card }: { card?: Card }) {
+function CardForm({ card, reload }: { card?: Card; reload?: Reload }) {
   const navigate = useNavigate()
   const formRef = useRef<HTMLFormElement>(null)
   const [checkErrors, setCheckErrors] = useState<Partial<Record<CheckedField, string>>>({})
+  // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
+  // must stay the opened ones until a reload is asked for.
+  const [loaded] = useState(card)
+  // The page decides between update and create: an edit that lost what it opened with fails, never creates.
   const save = useCardMutation((input: CreateCardInput & { archived?: boolean }) =>
-    card ? updateCard(card.id, { ...input, archived: input.archived ?? card.archived }) : createCard(input),
+    card
+      ? updateCard(card.id, { ...input, archived: input.archived ?? loaded!.archived, version: loaded!.version })
+      : createCard(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)
   // After the one above, so that a refused field takes the focus from the button.
@@ -110,21 +121,25 @@ function CardForm({ card }: { card?: Card }) {
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 rounded-lg border bg-white p-4"
       >
-        {general && <p role="alert" className="text-red-700">{general}</p>}
+        {reload && isStaleVersion(save.error) ? (
+          <StaleVersionNotice message={errorMessage(save.error)} {...reload} />
+        ) : (
+          general && <p role="alert" className="text-red-700">{general}</p>
+        )}
         <FormField
           label="Nome"
           name="name"
           autoComplete="off"
-          defaultValue={card?.name}
+          defaultValue={loaded?.name}
           error={fieldErrors.name}
         />
-        <AmountField label="Limite" amount={card?.limit} onEdit={() => clearError('limit')} {...checked('limit')} />
+        <AmountField label="Limite" amount={loaded?.limit} onEdit={() => clearError('limit')} {...checked('limit')} />
         <FormField
           label="Dia do fechamento"
           inputMode="numeric"
           autoComplete="off"
           hint="Compras a partir deste dia vão para a fatura seguinte."
-          defaultValue={card?.closingDay}
+          defaultValue={loaded?.closingDay}
           onChange={() => clearError('closingDay')}
           {...checked('closingDay')}
         />
@@ -133,13 +148,13 @@ function CardForm({ card }: { card?: Card }) {
           inputMode="numeric"
           autoComplete="off"
           hint="Em meses mais curtos, vale o último dia."
-          defaultValue={card?.dueDay}
+          defaultValue={loaded?.dueDay}
           onChange={() => clearError('dueDay')}
           {...checked('dueDay')}
         />
         {card && (
           <label className="flex items-center gap-2">
-            <input type="checkbox" name="archived" defaultChecked={card.archived} className="size-4" />
+            <input type="checkbox" name="archived" defaultChecked={loaded?.archived} className="size-4" />
             Arquivado
           </label>
         )}
@@ -153,23 +168,19 @@ function CardForm({ card }: { card?: Card }) {
 function EditCard({ id }: { id: string }) {
   const { data, error, isPending, refetch } = useCard(id)
 
+  const { reloads, notice } = useReload(refetch, LOAD_FAILED)
+
   // Data comes first: after a delete or a 404 on save, the refresh fails but the form stays.
-  if (data) return <CardForm key={data.id} card={data} />
+  if (data) return <CardForm key={`${data.id}-${reloads}`} card={data} reload={notice} />
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">{errorMessage(error)}</p>
+      <LoadError message={errorMessage(error)}>
         <BackLink />
-      </div>
+      </LoadError>
     )
   }
-  return (
-    <div className="flex flex-col items-start gap-4">
-      <p role="alert">Não foi possível carregar o cartão.</p>
-      <Button onClick={() => void refetch()}>Tentar novamente</Button>
-    </div>
-  )
+  return <LoadError message={LOAD_FAILED} onRetry={() => void refetch()} />
 }
 
 export function CardFormPage() {
