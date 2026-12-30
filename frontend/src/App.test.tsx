@@ -4,6 +4,9 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { apiFetch } from './api/client'
 import { RequireAuth } from './features/auth/RequireAuth'
+// The home page loads the chart on demand. Loaded up front so that no test pays for, or waits on, Recharts' first import.
+// Here and not in the setup file: a module loaded there can no longer be mocked, and HomePageChartLoad mocks this one.
+import './features/home/EvolutionChart'
 import { currentMonth } from './lib/dates'
 import {
   ana,
