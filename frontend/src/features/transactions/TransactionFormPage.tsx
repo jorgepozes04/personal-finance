@@ -65,14 +65,15 @@ function TransactionForm({ transaction, reload }: { transaction?: Transaction; r
   // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
   // must stay the opened ones until a reload is asked for.
   const [loaded] = useState(transaction)
+  // The page decides between update and create: an edit that lost what it opened with fails, never creates.
   const save = useTransactionMutation((input: CreateTransactionInput) =>
-    transaction && loaded
+    transaction
       ? updateTransaction(transaction.id, {
           description: input.description,
           amount: input.amount,
           dueOn: input.dueOn,
           categoryId: input.categoryId,
-          version: loaded.version,
+          version: loaded!.version,
         })
       : createTransaction(input),
   )

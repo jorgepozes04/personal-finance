@@ -80,9 +80,10 @@ function RecurringRuleForm({ rule, reload }: { rule?: RecurringRule; reload?: Re
   // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
   // must stay the opened ones until a reload is asked for.
   const [loaded] = useState(rule)
+  // The page decides between update and create: an edit that lost what it opened with fails, never creates.
   const save = useRecurringRuleMutation((input: RecurringRuleInput) =>
-    rule && loaded
-      ? updateRecurringRule(rule.id, { ...input, version: loaded.version })
+    rule
+      ? updateRecurringRule(rule.id, { ...input, version: loaded!.version })
       : createRecurringRule(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)

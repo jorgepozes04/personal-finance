@@ -57,9 +57,10 @@ function CardForm({ card, reload }: { card?: Card; reload?: Reload }) {
   // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
   // must stay the opened ones until a reload is asked for.
   const [loaded] = useState(card)
+  // The page decides between update and create: an edit that lost what it opened with fails, never creates.
   const save = useCardMutation((input: CreateCardInput & { archived?: boolean }) =>
-    card && loaded
-      ? updateCard(card.id, { ...input, archived: input.archived ?? loaded.archived, version: loaded.version })
+    card
+      ? updateCard(card.id, { ...input, archived: input.archived ?? loaded!.archived, version: loaded!.version })
       : createCard(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)

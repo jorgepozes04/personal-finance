@@ -68,9 +68,10 @@ function PurchaseForm({ cards, purchase, initialCardId = '', reload }: FormProps
   // The record as the form opened it. A background refresh changes the prop, but the fields and the version sent
   // must stay the opened ones until a reload is asked for.
   const [loaded] = useState(purchase)
+  // The page decides between update and create: an edit that lost what it opened with fails, never creates.
   const save = usePurchaseMutation((input: PurchaseInput) =>
-    purchase && loaded
-      ? updatePurchase(purchase.id, { ...input, version: loaded.version })
+    purchase
+      ? updatePurchase(purchase.id, { ...input, version: loaded!.version })
       : createPurchase(input),
   )
   const { ref: submit, remember } = useRestoreFocus<HTMLButtonElement>(save.isPending)
