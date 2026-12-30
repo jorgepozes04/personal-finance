@@ -103,16 +103,16 @@ Se publicar a aplicação atrás de um *proxy* reverso, defina também `REAL_IP_
 
 Os dados ficam em um volume do Docker. **`docker compose down -v` apaga esse volume, e com ele todos os dados.** Faça backup com regularidade e sempre antes de trocar a versão principal (*major*) do PostgreSQL: a versão nova não abre o banco da antiga, então é preciso fazer o backup, recriar o volume e restaurar.
 
-Com o banco no ar, gere o backup, trocando `<usuário>` e `<banco>` pelos valores de `POSTGRES_USER` e `POSTGRES_DB` do `.env`:
+Com o banco no ar, gere o backup, trocando `<usuário>` e `<banco>` pelos valores de `POSTGRES_USER` e `POSTGRES_DB` do `.env`. O nome do arquivo leva a data, para que um backup novo não apague os dos dias anteriores:
 
 ```bash
-docker compose exec -T postgres pg_dump -Fc -U <usuário> <banco> > backup.dump
+docker compose exec -T postgres pg_dump -Fc -U <usuário> <banco> > "backup-$(date +%F).dump"
 ```
 
-Para restaurar, pare antes a API (`docker compose --profile app stop api`, ou `Ctrl+C` se ela roda pelo `mvnw`). O comando substitui o conteúdo do banco pelo do arquivo; se falhar, nada muda:
+Para restaurar, pare antes a API (`docker compose --profile app stop api`, ou `Ctrl+C` se ela roda pelo `mvnw`). O comando substitui o conteúdo do banco pelo do arquivo; se falhar, nada muda. Troque `AAAA-MM-DD` pela data do backup:
 
 ```bash
-docker compose exec -T postgres pg_restore -U <usuário> -d <banco> --clean --if-exists --single-transaction < backup.dump
+docker compose exec -T postgres pg_restore -U <usuário> -d <banco> --clean --if-exists --single-transaction < backup-AAAA-MM-DD.dump
 ```
 
 Depois, inicie a API de novo.
@@ -121,14 +121,16 @@ No PowerShell, não existe `<`, e no Windows PowerShell o `>` corrompe o arquivo
 
 ```powershell
 docker compose exec -T postgres pg_dump -Fc -U <usuário> -f /tmp/backup.dump <banco>
-docker compose cp postgres:/tmp/backup.dump backup.dump
+docker compose cp postgres:/tmp/backup.dump "backup-$(Get-Date -Format yyyy-MM-dd).dump"
+docker compose exec -T postgres rm /tmp/backup.dump
 ```
 
 E, para restaurar, faça o caminho inverso:
 
 ```powershell
-docker compose cp backup.dump postgres:/tmp/backup.dump
+docker compose cp backup-AAAA-MM-DD.dump postgres:/tmp/backup.dump
 docker compose exec -T postgres pg_restore -U <usuário> -d <banco> --clean --if-exists --single-transaction /tmp/backup.dump
+docker compose exec -T postgres rm /tmp/backup.dump
 ```
 
 Se o banco já passou por migrações mais novas que o backup, a restauração pode falhar. Nesse caso, recrie-o vazio antes de restaurar:
