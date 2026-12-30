@@ -73,14 +73,28 @@ public class AttemptLimiter {
     public void recordFailure(String key) {
         var now = clock.instant();
         purgeExpired(now);
+        entries.compute(key, (k, entry) -> withFailure(current(entry, now), now));
+        dropOldest();
+    }
+
+    /**
+     * {@link #recordFailure} unless the key is blocked, answering whether it recorded. For limits on attempts:
+     * checking and counting in one step means parallel requests cannot all pass before any of them is counted.
+     */
+    public boolean tryRecord(String key) {
+        var now = clock.instant();
+        purgeExpired(now);
+        var recorded = new boolean[1];
         entries.compute(key, (k, entry) -> {
             var current = current(entry, now);
-            var failures = current.failures() + 1;
-            return failures >= max
-                    ? new Entry(current.start(), failures, current.pending(), now.plus(lockout), true)
-                    : new Entry(current.start(), failures, current.pending(), current.expiresAt(), false);
+            if (current.isBlocked(now)) {
+                return current;
+            }
+            recorded[0] = true;
+            return withFailure(current, now);
         });
         dropOldest();
+        return recorded[0];
     }
 
     /** Clears the failures. Attempts still in flight stay taken until released. */
@@ -95,6 +109,14 @@ public class AttemptLimiter {
             return fresh(now, 0);
         }
         return entry.hasExpired(now) ? fresh(now, entry.pending()) : entry;
+    }
+
+    /** The entry with one more failure, blocked for the lockout when that reaches the maximum. */
+    private Entry withFailure(Entry entry, Instant now) {
+        var failures = entry.failures() + 1;
+        return failures >= max
+                ? new Entry(entry.start(), failures, entry.pending(), now.plus(lockout), true)
+                : new Entry(entry.start(), failures, entry.pending(), entry.expiresAt(), false);
     }
 
     private Entry fresh(Instant now, int pending) {

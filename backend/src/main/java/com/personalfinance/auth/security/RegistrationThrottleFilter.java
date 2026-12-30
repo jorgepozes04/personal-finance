@@ -21,11 +21,6 @@ class RegistrationThrottleFilter extends ThrottleFilter {
 
     @Override
     protected boolean isOverTheLimit(HttpServletRequest request) {
-        var address = request.getRemoteAddr();
-        if (attempts.isBlocked(address)) {
-            return true;
-        }
-        attempts.recordFailure(address);
-        return false;
+        return !attempts.tryRecord(request.getRemoteAddr());
     }
 }
