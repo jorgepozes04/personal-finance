@@ -20,8 +20,7 @@ import com.personalfinance.TestcontainersConfiguration;
 import com.personalfinance.category.validation.CategoryMessages;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "logging.level.org.hibernate.orm.jdbc.error=OFF") // expected duplicate-key failures
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class CategoryIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();

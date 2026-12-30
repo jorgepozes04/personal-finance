@@ -36,8 +36,7 @@ import com.personalfinance.RowLock;
 import com.personalfinance.TestcontainersConfiguration;
 
 @Import({ TestcontainersConfiguration.class, MutableClock.Configuration.class })
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "logging.level.org.hibernate.orm.jdbc.error=OFF") // expected constraint failures
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class PurchaseIT {
 
     private static final String AMOUNT = "Informe um valor entre 0,01 e 9.999.999.999,99.";

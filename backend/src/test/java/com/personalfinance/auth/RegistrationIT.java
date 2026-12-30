@@ -19,8 +19,7 @@ import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "logging.level.org.hibernate.orm.jdbc.error=OFF") // expected duplicate-key failures
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class RegistrationIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();

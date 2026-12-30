@@ -20,11 +20,12 @@ import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
 
 /**
- * What a refused write leaves in the log, under the logging levels the application ships with. The extra property
- * gives this class a context of its own: the levels are global, and another class's context may have changed them.
+ * What a refused write leaves in the log, under the logging levels the application ships with. Logging levels outlive
+ * the test contexts, so no test may lower Hibernate's JDBC error logger itself: this test would then pass without the
+ * application.yaml setting it checks.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "app.test.context=database-error-logging")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ExtendWith(OutputCaptureExtension.class)
 class DatabaseErrorLoggingIT {
 
