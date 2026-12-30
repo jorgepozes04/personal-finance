@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
+import { LoadError } from '../../components/LoadError'
 import { RefreshError } from '../../components/RefreshError'
 
 type Props<T> = {
@@ -38,10 +38,7 @@ export function Section<T>({
       {isPending ? (
         <p role="status">{loading}</p>
       ) : !data ? (
-        <div className="flex flex-col items-start gap-4">
-          <p role="alert">{failure}</p>
-          <Button onClick={() => void refetch()}>Tentar novamente</Button>
-        </div>
+        <LoadError message={failure} onRetry={() => void refetch()} />
       ) : (
         children(data)
       )}

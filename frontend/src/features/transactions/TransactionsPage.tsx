@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { LoadError } from '../../components/LoadError'
 import { MonthPicker } from '../../components/MonthPicker'
 import { RefreshError } from '../../components/RefreshError'
 import { currentMonth, isMonth } from '../../lib/dates'
@@ -26,12 +28,7 @@ export function TransactionsPage() {
   if (isPending) {
     content = <p role="status">Carregando...</p>
   } else if (!transactions) {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar os lançamentos.</p>
-        <Button onClick={() => void refetch()}>Tentar novamente</Button>
-      </div>
-    )
+    content = <LoadError message="Não foi possível carregar os lançamentos." onRetry={() => void refetch()} />
   } else if (transactions.length === 0) {
     content = <p className="py-3 text-muted-foreground">Nenhum lançamento neste mês.</p>
   } else {
@@ -50,7 +47,7 @@ export function TransactionsPage() {
         <h1 className="text-2xl font-semibold">Lançamentos</h1>
         <Link
           to="/lancamentos/novo"
-          className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/80"
+          className={cn(buttonVariants(), 'px-3')}
         >
           Novo lançamento
         </Link>

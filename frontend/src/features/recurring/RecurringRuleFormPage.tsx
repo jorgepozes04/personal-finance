@@ -15,6 +15,7 @@ import { AmountField } from '../../components/AmountField'
 import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
 import { FormField } from '../../components/FormField'
+import { LoadError } from '../../components/LoadError'
 import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
 import { useFocusFirstInvalid } from '../../components/useFocusFirstInvalid'
 import { useReload } from '../../components/useReload'
@@ -221,18 +222,12 @@ function EditRecurringRule({ id }: { id: string }) {
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">{errorMessage(error)}</p>
+      <LoadError message={errorMessage(error)}>
         <BackLink />
-      </div>
+      </LoadError>
     )
   }
-  return (
-    <div className="flex flex-col items-start gap-4">
-      <p role="alert">{LOAD_FAILED}</p>
-      <Button onClick={() => void refetch()}>Tentar novamente</Button>
-    </div>
-  )
+  return <LoadError message={LOAD_FAILED} onRetry={() => void refetch()} />
 }
 
 export function RecurringRuleFormPage() {

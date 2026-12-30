@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { updateCategory, type Category } from '../../api/categories'
 import { errorMessage } from '../../api/errorMessage'
+import { LoadError } from '../../components/LoadError'
 import { RefreshError } from '../../components/RefreshError'
 import type { Reload } from '../../components/StaleVersionNotice'
 import { useReload } from '../../components/useReload'
@@ -145,12 +146,7 @@ export function CategoriesPage() {
   if (isPending) return <p role="status">Carregando...</p>
   // With data, a failed refresh keeps the screen, and what was typed in it.
   if (!categories) {
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">{LOAD_FAILED}</p>
-        <Button onClick={() => void refetch()}>Tentar novamente</Button>
-      </div>
-    )
+    return <LoadError message={LOAD_FAILED} onRetry={() => void refetch()} />
   }
 
   const active = categories.filter((category) => !category.archived)

@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
 import type { EvolutionMonth } from '../../api/dashboard'
+import { LoadError } from '../../components/LoadError'
 
 // The chart brings Recharts with it, so it is downloaded only when there is something to draw.
 const lazyChart = () => lazy(() => import('./EvolutionChart').then((module) => ({ default: module.EvolutionChart })))
@@ -17,12 +17,7 @@ class ChartBoundary extends Component<{ onRetry: () => void; children: ReactNode
 
   render() {
     if (!this.state.failed) return this.props.children
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar o gráfico.</p>
-        <Button onClick={this.props.onRetry}>Tentar novamente</Button>
-      </div>
-    )
+    return <LoadError message="Não foi possível carregar o gráfico." onRetry={this.props.onRetry} />
   }
 }
 

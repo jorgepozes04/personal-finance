@@ -1,7 +1,9 @@
 import { useRef } from 'react'
 import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { Card } from '../../api/cards'
+import { LoadError } from '../../components/LoadError'
 import { RefreshError } from '../../components/RefreshError'
 import { formatAmount } from '../../lib/money'
 import { useCards } from './useCards'
@@ -42,12 +44,7 @@ export function CardsPage() {
   if (isPending) {
     content = <p role="status">Carregando...</p>
   } else if (!cards) {
-    content = (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar os cartões.</p>
-        <Button onClick={() => void refetch()}>Tentar novamente</Button>
-      </div>
-    )
+    content = <LoadError message="Não foi possível carregar os cartões." onRetry={() => void refetch()} />
   } else if (cards.length === 0) {
     content = <p className="py-3 text-muted-foreground">Nenhum cartão.</p>
   } else {
@@ -78,7 +75,7 @@ export function CardsPage() {
         <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold">Cartões</h1>
         <Link
           to="/cartoes/novo"
-          className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/80"
+          className={cn(buttonVariants(), 'px-3')}
         >
           Novo cartão
         </Link>

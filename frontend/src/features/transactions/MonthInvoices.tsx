@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
 import { INVOICE_STATUS } from '../../api/invoices'
+import { LoadError } from '../../components/LoadError'
 import { RefreshError } from '../../components/RefreshError'
 import { formatDate } from '../../lib/dates'
 import { formatAmount } from '../../lib/money'
@@ -20,12 +20,7 @@ export function MonthInvoices({ month, focusAfter }: Props) {
 
   if (isPending) return <p role="status">Carregando faturas...</p>
   if (!invoices) {
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar as faturas.</p>
-        <Button onClick={() => void refetch()}>Tentar novamente</Button>
-      </div>
-    )
+    return <LoadError message="Não foi possível carregar as faturas." onRetry={() => void refetch()} />
   }
   // A failed refresh is reported even with nothing to list, since the month may have invoices by now.
   if (invoices.length === 0 && !isRefetchError) return null

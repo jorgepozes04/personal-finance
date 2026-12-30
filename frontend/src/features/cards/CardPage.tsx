@@ -1,10 +1,12 @@
 import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { isNotFound } from '../../api/client'
 import { errorMessage } from '../../api/errorMessage'
 import type { Card } from '../../api/cards'
 import { INVOICE_STATUS, type Invoice } from '../../api/invoices'
+import { LoadError } from '../../components/LoadError'
 import { RefreshError } from '../../components/RefreshError'
 import { formatDate, formatMonth } from '../../lib/dates'
 import { formatAmount } from '../../lib/money'
@@ -61,12 +63,7 @@ type ContentProps = { invoices?: Invoice[]; isPending: boolean; onRetry: () => v
 function InvoicesContent({ invoices, isPending, onRetry }: ContentProps) {
   if (isPending) return <p role="status">Carregando faturas...</p>
   if (!invoices) {
-    return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">Não foi possível carregar as faturas.</p>
-        <Button onClick={onRetry}>Tentar novamente</Button>
-      </div>
-    )
+    return <LoadError message="Não foi possível carregar as faturas." onRetry={onRetry} />
   }
   if (invoices.length === 0) return <p className="py-3 text-muted-foreground">Nenhuma compra neste cartão.</p>
 
@@ -116,7 +113,7 @@ function CardDetails({ card, refreshFailed, onRetry }: DetailsProps) {
         ) : (
           <Link
             to={`/compras/nova?cartao=${encodeURIComponent(card.id)}`}
-            className={`${buttonLink} bg-primary text-primary-foreground hover:bg-primary/80`}
+            className={cn(buttonVariants(), 'px-3')}
           >
             Nova compra
           </Link>
@@ -140,16 +137,10 @@ export function CardPage() {
   if (isPending) return <p role="status">Carregando...</p>
   if (isNotFound(error)) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">{errorMessage(error)}</p>
+      <LoadError message={errorMessage(error)}>
         <BackLink />
-      </div>
+      </LoadError>
     )
   }
-  return (
-    <div className="flex flex-col items-start gap-4">
-      <p role="alert">Não foi possível carregar o cartão.</p>
-      <Button onClick={() => void refetch()}>Tentar novamente</Button>
-    </div>
-  )
+  return <LoadError message="Não foi possível carregar o cartão." onRetry={() => void refetch()} />
 }

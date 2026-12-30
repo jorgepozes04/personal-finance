@@ -8,6 +8,7 @@ import { createPurchase, deletePurchase, updatePurchase, type Purchase, type Pur
 import { AmountField } from '../../components/AmountField'
 import { DateField } from '../../components/DateField'
 import { DeleteSection } from '../../components/DeleteSection'
+import { LoadError } from '../../components/LoadError'
 import { SelectField } from '../../components/SelectField'
 import { FormField } from '../../components/FormField'
 import { StaleVersionNotice, type Reload } from '../../components/StaleVersionNotice'
@@ -236,15 +237,6 @@ function PurchaseForm({ cards, purchase, initialCardId = '', reload }: FormProps
   )
 }
 
-function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="flex flex-col items-start gap-4">
-      <p role="alert">{message}</p>
-      <Button onClick={onRetry}>Tentar novamente</Button>
-    </div>
-  )
-}
-
 function NewPurchase() {
   const [params] = useSearchParams()
   const { data: cards, isPending, refetch } = useCards()
@@ -287,10 +279,9 @@ function EditPurchase({ id }: { id: string }) {
   if (purchase.isPending || (!purchase.error && cards.isPending)) return <p role="status">Carregando...</p>
   if (isNotFound(purchase.error)) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p role="alert">{errorMessage(purchase.error)}</p>
+      <LoadError message={errorMessage(purchase.error)}>
         <BackLink />
-      </div>
+      </LoadError>
     )
   }
   if (purchase.error) {
