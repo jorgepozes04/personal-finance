@@ -47,8 +47,8 @@
 1. Um formulário aberto antes de uma liquidação, um pulo ou uma reativação do mesmo lançamento continua salvando, porque essas ações não mudam a versão. O teste fica na Task 4.
 2. Editar uma regra muda a versão das ocorrências que ela atualiza, então um formulário de ocorrência aberto antes recebe 409 `STALE_VERSION`. O teste fica na Task 5.
 3. Num 409 `STALE_VERSION`, o formulário mantém o que foi digitado até a pessoa pedir "Carregar a versão atual". Só então ele mostra os dados novos e salva com a versão nova. O teste fica na Task 6.
-4. Falhas de login de um e-mail não bloqueiam outro e-mail, e o bloqueio acaba depois do prazo. O teste fica na Task 12.
-5. Uma sessão que passou do tempo máximo responde 401 mesmo com uso contínuo, e um novo login funciona. O teste fica na Task 13.
+4. Falhas de login de um e-mail não bloqueiam outro e-mail, e o bloqueio acaba depois do prazo. O teste fica na Task 11.
+5. Uma sessão que passou do tempo máximo responde 401 mesmo com uso contínuo, e um novo login funciona. O teste fica na Task 12.
 
 ---
 
