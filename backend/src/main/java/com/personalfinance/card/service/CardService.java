@@ -1,10 +1,8 @@
 package com.personalfinance.card.service;
 
 import java.math.BigDecimal;
-import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,6 +22,7 @@ import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
 import com.personalfinance.shared.exception.StaleVersionException;
+import com.personalfinance.shared.text.PortugueseOrder;
 
 @Service
 public class CardService {
@@ -45,7 +44,7 @@ public class CardService {
     public List<CardSummary> list(UUID userId) {
         return cards.findSummaries(userId).stream()
                 .sorted(Comparator.comparing((CardSummary s) -> s.card().isArchived())
-                        .thenComparing(s -> s.card().getName(), nameOrder())
+                        .thenComparing(s -> s.card().getName(), PortugueseOrder.ignoringCase())
                         .thenComparing(s -> s.card().getId()))
                 .toList();
     }
@@ -55,13 +54,6 @@ public class CardService {
     public BigDecimal availableLimit(UUID userId, UUID id) {
         return cards.findAvailableLimit(userId, id).map(AvailableLimit::getAmount)
                 .orElseThrow(() -> new NotFoundException(CardMessages.NOT_FOUND));
-    }
-
-    /** Card names in Portuguese order, ignoring case. */
-    static Comparator<String> nameOrder() {
-        var collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
-        collator.setStrength(Collator.SECONDARY);
-        return collator::compare;
     }
 
     public CreditCard get(UUID userId, UUID id) {

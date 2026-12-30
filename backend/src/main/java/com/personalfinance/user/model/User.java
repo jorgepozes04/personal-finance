@@ -1,10 +1,6 @@
 package com.personalfinance.user.model;
 
-import java.time.Instant;
 import java.util.UUID;
-
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,10 +26,6 @@ public class User {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
-    @Generated(event = EventType.INSERT)
-    @Column(name = "created_at", insertable = false, updatable = false)
-    private Instant createdAt;
-
     protected User() {
     }
 
@@ -57,9 +49,5 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }

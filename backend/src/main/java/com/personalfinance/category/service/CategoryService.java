@@ -1,9 +1,7 @@
 package com.personalfinance.category.service;
 
-import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,12 +18,11 @@ import com.personalfinance.shared.exception.ConflictException;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
 import com.personalfinance.shared.exception.StaleVersionException;
+import com.personalfinance.shared.text.PortugueseOrder;
 
 @Service
 public class CategoryService {
 
-    static final String NOT_FOUND = "Categoria não encontrada.";
-    private static final String DUPLICATE = "Já existe uma categoria com este nome. Ela pode estar arquivada.";
     private static final String UNIQUE_NAME = "categories_user_type_name_key";
 
     private final CategoryRepository categories;
@@ -36,10 +33,9 @@ public class CategoryService {
 
     /** Income first, then by name ignoring case. Sorted here because the enum is stored as text. */
     public List<Category> list(UUID userId) {
-        var collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
-        collator.setStrength(Collator.SECONDARY);
         return categories.findByUserId(userId).stream()
-                .sorted(Comparator.comparing(Category::getType).thenComparing(Category::getName, collator))
+                .sorted(Comparator.comparing(Category::getType)
+                        .thenComparing(Category::getName, PortugueseOrder.ignoringCase()))
                 .toList();
     }
 
@@ -51,7 +47,7 @@ public class CategoryService {
     @Transactional
     public Category update(UUID userId, UUID id, UpdateCategoryRequest request) {
         var category = categories.findForUpdateByIdAndUserId(id, userId)
-                .orElseThrow(() -> new NotFoundException(NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(CategoryMessages.NOT_FOUND));
         StaleVersionException.check(category.getVersion(), request.version());
         category.update(request.name(), request.color(), request.archived());
         return save(category);
@@ -74,7 +70,7 @@ public class CategoryService {
             return categories.saveAndFlush(category);
         } catch (DataIntegrityViolationException e) {
             if (Constraints.isViolated(e, UNIQUE_NAME)) {
-                throw new ConflictException(DUPLICATE, e);
+                throw new ConflictException(CategoryMessages.DUPLICATE, e);
             }
             throw e;
         }

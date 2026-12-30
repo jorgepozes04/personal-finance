@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 
 import com.personalfinance.auth.security.AuthenticatedUser;
-import com.personalfinance.shared.exception.UnreadableRequestException;
 import com.personalfinance.shared.validation.SupportedDates;
 import com.personalfinance.transaction.dto.CreateTransactionRequest;
 import com.personalfinance.transaction.dto.SettlementRequest;
@@ -42,9 +41,7 @@ public class TransactionController {
     @GetMapping
     public List<TransactionResponse> listTransactions(@AuthenticationPrincipal AuthenticatedUser user,
             @RequestParam YearMonth month) {
-        if (!SupportedDates.contains(month) || !SupportedDates.contains(month.atEndOfMonth())) {
-            throw new UnreadableRequestException();
-        }
+        SupportedDates.require(month);
         return service.list(user.id(), month).stream().map(TransactionResponse::from).toList();
     }
 

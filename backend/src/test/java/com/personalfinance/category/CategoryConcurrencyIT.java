@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.personalfinance.ApiClient;
 import com.personalfinance.RowLock;
 import com.personalfinance.TestcontainersConfiguration;
+import com.personalfinance.category.validation.CategoryMessages;
 
 /** Edits of categories against a row lock held by a test connection, as in {@code TransactionConcurrencyIT}. */
 @Import(TestcontainersConfiguration.class)
@@ -50,7 +51,7 @@ class CategoryConcurrencyIT {
 
             var response = update.get();
             assertThat(response.statusCode()).as(response.body()).isEqualTo(404);
-            assertThat(JSON.readTree(response.body()).get("detail").asString()).isEqualTo("Categoria não encontrada.");
+            assertThat(JSON.readTree(response.body()).get("detail").asString()).isEqualTo(CategoryMessages.NOT_FOUND);
         } finally {
             executor.shutdownNow();
         }

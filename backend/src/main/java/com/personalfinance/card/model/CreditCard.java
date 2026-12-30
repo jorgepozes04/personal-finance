@@ -1,13 +1,7 @@
 package com.personalfinance.card.model;
 
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.UUID;
-
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -46,10 +40,6 @@ public class CreditCard {
     @Column(nullable = false)
     private long version;
 
-    @Generated(event = EventType.INSERT)
-    @Column(name = "created_at", insertable = false, updatable = false)
-    private Instant createdAt;
-
     protected CreditCard() {
     }
 
@@ -79,22 +69,8 @@ public class CreditCard {
         this.archived = archived;
     }
 
-    /** The date the invoice of the month closes. */
-    public LocalDate closingOn(YearMonth month) {
-        return InvoiceDates.closingOn(closingDay, month);
-    }
-
-    /** The due date of the invoice that closes on the given date. */
-    public LocalDate dueOnAfterClosing(LocalDate closingOn) {
-        return InvoiceDates.dueOnAfterClosing(closingDay, dueDay, closingOn);
-    }
-
     public UUID getId() {
         return id;
-    }
-
-    public UUID getUserId() {
-        return userId;
     }
 
     public String getName() {

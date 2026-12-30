@@ -1,11 +1,8 @@
 package com.personalfinance.category.model;
 
-import java.time.Instant;
 import java.util.UUID;
 
-import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
@@ -46,10 +43,6 @@ public class Category {
     @Column(nullable = false)
     private long version;
 
-    @Generated(event = EventType.INSERT)
-    @Column(name = "created_at", insertable = false, updatable = false)
-    private Instant createdAt;
-
     protected Category() {
     }
 
@@ -72,10 +65,6 @@ public class Category {
 
     public UUID getId() {
         return id;
-    }
-
-    public UUID getUserId() {
-        return userId;
     }
 
     public String getName() {

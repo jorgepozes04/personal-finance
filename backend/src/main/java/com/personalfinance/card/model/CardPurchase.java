@@ -1,7 +1,6 @@
 package com.personalfinance.card.model;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -9,9 +8,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -71,10 +67,6 @@ public class CardPurchase {
     /** Grows when a value a person edits changes, so an edit made from an older version can be refused. */
     @Column(nullable = false)
     private long version;
-
-    @Generated(event = EventType.INSERT)
-    @Column(name = "created_at", insertable = false, updatable = false)
-    private Instant createdAt;
 
     @OneToMany(mappedBy = "purchase", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("number")

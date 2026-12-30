@@ -1,9 +1,7 @@
 package com.personalfinance.recurrence.service;
 
-import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -18,6 +16,7 @@ import com.personalfinance.recurrence.validation.RecurringRuleMessages;
 import com.personalfinance.shared.exception.InvalidFieldException;
 import com.personalfinance.shared.exception.NotFoundException;
 import com.personalfinance.shared.exception.StaleVersionException;
+import com.personalfinance.shared.text.PortugueseOrder;
 
 @Service
 public class RecurringRuleService {
@@ -36,11 +35,9 @@ public class RecurringRuleService {
     /** By day, then description ignoring case. Sorted here because the database does not order accents. */
     @Transactional(readOnly = true)
     public List<RecurringRule> list(UUID userId) {
-        var collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
-        collator.setStrength(Collator.SECONDARY);
         return rules.findByUserId(userId).stream()
                 .sorted(Comparator.comparingInt(RecurringRule::getDayOfMonth)
-                        .thenComparing(RecurringRule::getDescription, collator)
+                        .thenComparing(RecurringRule::getDescription, PortugueseOrder.ignoringCase())
                         .thenComparing(RecurringRule::getId))
                 .toList();
     }

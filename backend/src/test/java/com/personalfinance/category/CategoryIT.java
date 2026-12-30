@@ -17,6 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import com.personalfinance.ApiClient;
 import com.personalfinance.TestcontainersConfiguration;
+import com.personalfinance.category.validation.CategoryMessages;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
@@ -92,7 +93,7 @@ class CategoryIT {
 
         assertThat(duplicate.statusCode()).isEqualTo(409);
         assertThat(JSON.readTree(duplicate.body()).get("detail").asString())
-                .isEqualTo("Já existe uma categoria com este nome. Ela pode estar arquivada.");
+                .isEqualTo(CategoryMessages.DUPLICATE);
         assertThat(client.postJson("/api/categories", category("Mercado", "INCOME", "#112233")).statusCode())
                 .isEqualTo(201);
     }
@@ -130,7 +131,7 @@ class CategoryIT {
 
         assertThat(conflict.statusCode()).isEqualTo(409);
         assertThat(JSON.readTree(conflict.body()).get("detail").asString())
-                .isEqualTo("Já existe uma categoria com este nome. Ela pode estar arquivada.");
+                .isEqualTo(CategoryMessages.DUPLICATE);
         assertThat(sameCase.statusCode()).isEqualTo(200);
         assertThat(find(client, id).get("name").asString()).isEqualTo("FEIRA");
     }
@@ -191,7 +192,7 @@ class CategoryIT {
                 update("X", "#112233", false, 0));
 
         assertThat(response.statusCode()).isEqualTo(404);
-        assertThat(JSON.readTree(response.body()).get("detail").asString()).isEqualTo("Categoria não encontrada.");
+        assertThat(JSON.readTree(response.body()).get("detail").asString()).isEqualTo(CategoryMessages.NOT_FOUND);
     }
 
     @Test
