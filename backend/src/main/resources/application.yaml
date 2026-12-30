@@ -20,6 +20,12 @@ spring:
       hibernate.order_inserts: true
       hibernate.order_updates: true
 
+logging:
+  level:
+    # Hibernate logs every database error with the driver's message, which may quote the row. Failures are logged
+    # without it where they are handled (see DatabaseErrors).
+    org.hibernate.orm.jdbc.error: "OFF"
+
 management:
   endpoints:
     web:
